@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { getCompetition, saveCompetition, generateId } from '@/services/storageService';
 import { getVotingProgress } from '@/services/scoringService';
+import useStorageSync from '@/hooks/useStorageSync';
 
 import styles from './CompetitionPage.module.css';
 
@@ -66,6 +67,13 @@ const CompetitionPage = () => {
         };
         
         loadCompetition();
+        
+        // Cleanup debounce timeout on unmount
+        return () => {
+            if (saveTimeoutRef.current) {
+                clearTimeout(saveTimeoutRef.current);
+            }
+        };
     }, [id]);
 
     // Calculate progress when votes or participants change
@@ -111,11 +119,16 @@ const CompetitionPage = () => {
             participants: [...competition.participants, participant]
         };
         
-        saveCompetition(updatedCompetition);
-        setCompetition(updatedCompetition);
-        setCurrentParticipantId(newParticipantId);
-        sessionStorage.setItem(`competition_${id}_participant`, newParticipantId);
-        setShowJoinModal(false);
+        try {
+            saveCompetition(updatedCompetition);
+            setCompetition(updatedCompetition);
+            setCurrentParticipantId(newParticipantId);
+            sessionStorage.setItem(`competition_${id}_participant`, newParticipantId);
+            setShowJoinModal(false);
+        } catch (error) {
+            console.error('Failed to join competition:', error);
+            setJoinError('Failed to join. Storage may be full. Try clearing old competitions.');
+        }
     };
 
     const handleNicknameChange = (name, value) => {
@@ -123,7 +136,24 @@ const CompetitionPage = () => {
         setJoinError('');
     };
 
-    // Handle vote submission
+    // Debounced save ref
+    const saveTimeoutRef = useRef(null);
+
+    // Sync competition data across tabs
+    useStorageSync(id, (updatedData) => {
+        setCompetition(updatedData);
+        
+        // Reload votes from storage
+        const existingVotes = {};
+        updatedData.votes?.forEach(vote => {
+            if (vote.voterId === currentParticipantId) {
+                existingVotes[`${vote.stageId}_${vote.targetId}`] = vote.score;
+            }
+        });
+        setVotes(existingVotes);
+    });
+
+    // Handle vote submission with debounce
     const handleVoteChange = useCallback((stageId, targetId, value) => {
         const numValue = parseInt(value, 10);
         
@@ -144,29 +174,40 @@ const CompetitionPage = () => {
             [voteKey]: numValue
         }));
         
-        // Save vote to storage
-        const updatedCompetition = { ...competition };
-        const existingVoteIndex = updatedCompetition.votes.findIndex(
-            v => v.stageId === stageId && v.voterId === currentParticipantId && v.targetId === targetId
-        );
-        
-        const newVote = {
-            id: generateId(),
-            stageId,
-            voterId: currentParticipantId,
-            targetId,
-            score: numValue,
-            createdAt: new Date()
-        };
-        
-        if (existingVoteIndex >= 0) {
-            updatedCompetition.votes[existingVoteIndex] = newVote;
-        } else {
-            updatedCompetition.votes.push(newVote);
+        // Debounce save to storage
+        if (saveTimeoutRef.current) {
+            clearTimeout(saveTimeoutRef.current);
         }
         
-        saveCompetition(updatedCompetition);
-        setCompetition(updatedCompetition);
+        saveTimeoutRef.current = setTimeout(() => {
+            const updatedCompetition = { ...competition };
+            const existingVoteIndex = updatedCompetition.votes.findIndex(
+                v => v.stageId === stageId && v.voterId === currentParticipantId && v.targetId === targetId
+            );
+            
+            const newVote = {
+                id: generateId(),
+                stageId,
+                voterId: currentParticipantId,
+                targetId,
+                score: numValue,
+                createdAt: new Date()
+            };
+            
+            if (existingVoteIndex >= 0) {
+                updatedCompetition.votes[existingVoteIndex] = newVote;
+            } else {
+                updatedCompetition.votes.push(newVote);
+            }
+            
+            try {
+                saveCompetition(updatedCompetition);
+                setCompetition(updatedCompetition);
+            } catch (error) {
+                console.error('Failed to save vote:', error);
+                alert('Failed to save vote. Storage may be full.');
+            }
+        }, 500); // 500ms debounce
     }, [competition, currentParticipantId]);
 
     // Get participant display name
