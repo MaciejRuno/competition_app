@@ -1,0 +1,203 @@
+.homePage {
+    min-height: 100vh;
+    padding: 40px 20px;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+}
+
+.container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+.title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1a202c;
+    margin: 0 0 8px 0;
+}
+
+.subtitle {
+    font-size: 1rem;
+    color: #718096;
+    margin: 0;
+}
+
+.formCard {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.form {
+    padding: 8px;
+}
+
+.formGroup {
+    margin-bottom: 24px;
+}
+
+.input {
+    width: 100%;
+}
+
+.hint {
+    display: block;
+    font-size: 0.875rem;
+    color: #718096;
+    margin-top: 4px;
+}
+
+.stagesLabel {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #2d3748;
+    margin-bottom: 4px;
+}
+
+.stagesHint {
+    font-size: 0.8rem;
+    color: #718096;
+    margin: 0 0 12px 0;
+}
+
+.stagesList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.stageRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f7fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.stageNumber {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #4299e1;
+    color: white;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.stageInput {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    transition: border-color 0.2s;
+}
+
+.stageInput:focus {
+    outline: none;
+    border-color: #4299e1;
+}
+
+.weightInput {
+    width: 80px;
+    padding: 8px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    text-align: center;
+    transition: border-color 0.2s;
+}
+
+.weightInput:focus {
+    outline: none;
+    border-color: #4299e1;
+}
+
+.removeButton {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fed7d7;
+    color: #c53030;
+    border: none;
+    border-radius: 6px;
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.removeButton:hover {
+    background: #fc8181;
+    color: white;
+}
+
+.addStageButton {
+    width: 100%;
+}
+
+.error {
+    color: #e53e3e;
+    font-size: 0.875rem;
+    margin-top: 8px;
+    margin-bottom: 0;
+}
+
+.submitError {
+    padding: 12px;
+    background: #fed7d7;
+    color: #c53030;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+}
+
+.createButton {
+    width: 100%;
+    padding: 14px 24px;
+    font-size: 1.1rem;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    .homePage {
+        padding: 20px 16px;
+    }
+    
+    .title {
+        font-size: 1.5rem;
+    }
+    
+    .stageRow {
+        flex-wrap: wrap;
+    }
+    
+    .stageInput {
+        width: 100%;
+        order: 2;
+    }
+    
+    .weightInput {
+        order: 3;
+        flex: 1;
+    }
+    
+    .removeButton {
+        order: 4;
+    }
+}
