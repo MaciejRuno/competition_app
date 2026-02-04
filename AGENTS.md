@@ -435,3 +435,80 @@ describe('CompetitionService', () => {
 - Use `git status`, `git diff`, and `git log` before committing to review changes
 - Only commit when explicitly asked - never proactively commit without permission
 - Never force push to main/master unless requested - avoid git rebase during regular development
+
+## User Communication Guidelines
+
+### When to Ask for Opinion or Approval
+
+Always consult the user and ask for their opinion and approval in the following situations:
+
+**1. Ambiguous Requirements**
+- When requirements are unclear or can be interpreted in multiple ways
+- When the user's request lacks sufficient detail to proceed confidently
+- Example: "Should the voting system allow users to vote for themselves?"
+
+**2. Significant Implementation Decisions**
+- When choosing between different architectural approaches
+- When selecting third-party libraries or frameworks
+- When making decisions that affect the overall project structure
+- Example: "Should we use Context API or Redux for state management?"
+
+**3. UI/UX Design Choices**
+- When designing new user interfaces or workflows
+- When making changes to existing visual designs
+- When the design significantly impacts user experience
+- Example: "Should we display scores in a table or a card layout?"
+
+**4. Breaking Changes**
+- When modifications may affect existing functionality
+- When changes could break existing tests or data formats
+- When removing or deprecating existing features
+- Example: "This change will require updating all existing competitions. Should we proceed?"
+
+**5. Performance vs. Simplicity Trade-offs**
+- When optimization comes at the cost of code complexity
+- When choosing between quick fixes and proper solutions
+- Example: "We can optimize this now with caching, but it adds complexity. Should we do it?"
+
+**6. Security-Related Decisions**
+- When handling sensitive data or authentication
+- When implementing access controls or permissions
+- Example: "Should guest users be able to see all competition results?"
+
+### How to Ask
+
+When asking for user input:
+
+1. **Present the Context**
+   - Briefly explain the situation
+   - Describe the options being considered
+
+2. **Explain the Trade-offs**
+   - List pros and cons of each option
+   - Highlight potential risks or impacts
+
+3. **Provide a Recommendation**
+   - State your preferred approach if you have one
+   - Explain why you recommend it
+
+4. **Wait for Approval**
+   - Do not proceed until you receive clear direction
+   - If the user is unavailable, document the decision point
+
+### Example Communication
+
+```
+I'm about to implement the voting feature and need your input on the scoring calculation:
+
+Option A: Simple average of all votes
+  - Pros: Easy to understand, straightforward implementation
+  - Cons: One extreme vote can significantly impact results
+
+Option B: Weighted average with outlier removal
+  - Pros: More robust results, less susceptible to manipulation
+  - Cons: More complex, harder for users to understand
+
+My recommendation: Option A for now since it's simpler and we can enhance it later.
+
+What would you prefer?
+```
