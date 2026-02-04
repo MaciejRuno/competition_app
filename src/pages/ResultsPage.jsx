@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
-import { getCompetition } from '@/services/storageService';
+import CompetitionService from '@/services/competitionService';
 import { getLeaderboard } from '@/services/scoringService';
 
 import styles from './ResultsPage.module.css';
@@ -23,39 +23,35 @@ const ResultsPage = () => {
     const [lastUpdated, setLastUpdated] = useState(new Date());
 
     // Load competition and calculate leaderboard
-    const loadData = () => {
-        const data = getCompetition(id);
-        
-        if (!data) {
+    const loadData = async () => {
+        try {
+            const data = await CompetitionService.getCompetitionById(id);
+            
+            // Transform API data to match frontend structure
+            const transformedData = {
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || []
+            };
+            
+            setCompetition(transformedData);
+            const board = getLeaderboard(transformedData);
+            setLeaderboard(board);
+            setLastUpdated(new Date());
+            setLoading(false);
+        } catch (_err) {
             setError('Competition not found');
             setLoading(false);
-            return;
         }
-        
-        setCompetition(data);
-        const board = getLeaderboard(data);
-        setLeaderboard(board);
-        setLastUpdated(new Date());
-        setLoading(false);
     };
 
     useEffect(() => {
         loadData();
         
-        // Subscribe to storage changes for cross-tab sync
-        const handleStorageChange = (e) => {
-            if (e.key === 'scoring_app_competitions') {
-                loadData();
-            }
-        };
-        
-        window.addEventListener('storage', handleStorageChange);
-        
-        // Also poll for changes every 2 seconds (for same-tab updates)
-        const interval = setInterval(loadData, 2000);
+        // Poll for changes every 3 seconds
+        const interval = setInterval(loadData, 3000);
         
         return () => {
-            window.removeEventListener('storage', handleStorageChange);
             clearInterval(interval);
         };
     }, [id]);

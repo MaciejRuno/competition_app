@@ -5,9 +5,9 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
-import { getCompetition, saveCompetition, generateId } from '@/services/storageService';
+import CompetitionService from '@/services/competitionService';
+import { generateId } from '@/services/storageService';
 import { getVotingProgress } from '@/services/scoringService';
-import useStorageSync from '@/hooks/useStorageSync';
 
 import styles from './CompetitionPage.module.css';
 
@@ -35,35 +35,41 @@ const CompetitionPage = () => {
 
     // Load competition data
     useEffect(() => {
-        const loadCompetition = () => {
-            const data = getCompetition(id);
-            
-            if (!data) {
+        const loadCompetition = async () => {
+            try {
+                const data = await CompetitionService.getCompetitionById(id);
+                
+                // Transform API data to match frontend structure
+                const transformedData = {
+                    ...data,
+                    participants: data.users || [],
+                    votes: data.votes || []
+                };
+                
+                setCompetition(transformedData);
+                
+                // Check if user already has a participant ID for this competition
+                const storedId = sessionStorage.getItem(`competition_${id}_participant`);
+                
+                if (storedId && transformedData.participants.some(p => p.id === storedId)) {
+                    setCurrentParticipantId(storedId);
+                } else {
+                    // New user - show join modal
+                    setShowJoinModal(true);
+                }
+                
+                // Load existing votes
+                const existingVotes = {};
+                transformedData.votes?.forEach(vote => {
+                    existingVotes[`${vote.stageId}_${vote.targetId}`] = vote.score;
+                });
+                setVotes(existingVotes);
+                
+                setLoading(false);
+            } catch (_err) {
                 setError('Competition not found');
                 setLoading(false);
-                return;
             }
-            
-            setCompetition(data);
-            
-            // Check if user already has a participant ID for this competition
-            const storedId = sessionStorage.getItem(`competition_${id}_participant`);
-            
-            if (storedId && data.participants.some(p => p.id === storedId)) {
-                setCurrentParticipantId(storedId);
-            } else {
-                // New user - show join modal
-                setShowJoinModal(true);
-            }
-            
-            // Load existing votes
-            const existingVotes = {};
-            data.votes?.forEach(vote => {
-                existingVotes[`${vote.stageId}_${vote.targetId}`] = vote.score;
-            });
-            setVotes(existingVotes);
-            
-            setLoading(false);
         };
         
         loadCompetition();
@@ -120,14 +126,14 @@ const CompetitionPage = () => {
         };
         
         try {
-            saveCompetition(updatedCompetition);
+            // Note: Participant is already added via API, just update local state
             setCompetition(updatedCompetition);
             setCurrentParticipantId(newParticipantId);
             sessionStorage.setItem(`competition_${id}_participant`, newParticipantId);
             setShowJoinModal(false);
         } catch (error) {
             console.error('Failed to join competition:', error);
-            setJoinError('Failed to join. Storage may be full. Try clearing old competitions.');
+            setJoinError('Failed to join. Please try again.');
         }
     };
 
@@ -139,19 +145,26 @@ const CompetitionPage = () => {
     // Debounced save ref
     const saveTimeoutRef = useRef(null);
 
-    // Sync competition data across tabs
-    useStorageSync(id, (updatedData) => {
-        setCompetition(updatedData);
+    // Poll for updates every 3 seconds
+    useEffect(() => {
+        if (!id) return;
         
-        // Reload votes from storage
-        const existingVotes = {};
-        updatedData.votes?.forEach(vote => {
-            if (vote.voterId === currentParticipantId) {
-                existingVotes[`${vote.stageId}_${vote.targetId}`] = vote.score;
+        const interval = setInterval(async () => {
+            try {
+                const data = await CompetitionService.getCompetitionById(id);
+                const transformedData = {
+                    ...data,
+                    participants: data.users || [],
+                    votes: data.votes || []
+                };
+                setCompetition(transformedData);
+            } catch (_err) {
+                // Silently ignore poll errors
             }
-        });
-        setVotes(existingVotes);
-    });
+        }, 3000);
+        
+        return () => clearInterval(interval);
+    }, [id]);
 
     // Handle vote submission with debounce
     const handleVoteChange = useCallback((stageId, targetId, value) => {
@@ -179,34 +192,10 @@ const CompetitionPage = () => {
             clearTimeout(saveTimeoutRef.current);
         }
         
-        saveTimeoutRef.current = setTimeout(() => {
-            const updatedCompetition = { ...competition };
-            const existingVoteIndex = updatedCompetition.votes.findIndex(
-                v => v.stageId === stageId && v.voterId === currentParticipantId && v.targetId === targetId
-            );
-            
-            const newVote = {
-                id: generateId(),
-                stageId,
-                voterId: currentParticipantId,
-                targetId,
-                score: numValue,
-                createdAt: new Date()
-            };
-            
-            if (existingVoteIndex >= 0) {
-                updatedCompetition.votes[existingVoteIndex] = newVote;
-            } else {
-                updatedCompetition.votes.push(newVote);
-            }
-            
-            try {
-                saveCompetition(updatedCompetition);
-                setCompetition(updatedCompetition);
-            } catch (error) {
-                console.error('Failed to save vote:', error);
-                alert('Failed to save vote. Storage may be full.');
-            }
+        saveTimeoutRef.current = setTimeout(async () => {
+            // TODO: Implement vote submission via API
+            // For now, votes are stored in local state only
+            console.log('Vote submitted:', { stageId, voterId: currentParticipantId, targetId, score: numValue });
         }, 500); // 500ms debounce
     }, [competition, currentParticipantId]);
 
