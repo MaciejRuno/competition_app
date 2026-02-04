@@ -425,7 +425,15 @@ To stay within token limits while working efficiently:
 - Complete the task fully before moving to the next
 - Don't multitask or switch between unrelated tasks
 
-**3. Context Clearing**
+**3. Git Commits**
+- Commit changes to git with short, descriptive messages
+- Keep commit messages one to two sentences focused on the "why" rather than "what"
+- Example: "Add user authentication flow" or "Fix voting calculation bug"
+- Use `git status`, `git diff`, and `git log` before committing to review changes
+- Only commit when explicitly asked - never proactively commit without permission
+- Never force push to main/master unless requested - avoid git rebase during regular development
+
+**4. Context Clearing**
 - Clear context between tasks by starting a new session
 - Save important context in comments or documentation
 - Mark tasks complete before starting a new context
