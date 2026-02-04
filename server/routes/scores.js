@@ -432,7 +432,7 @@ router.get('/competition/:competitionId', (req, res) => {
                 stageScores,
                 finalScore: Number(finalScore.toFixed(2)),
                 normalizedScore,
-                hasVotes: stageScores.some(s => s.votesCount > 0),
+                hasVotes: stageScores.some(s => s.votesCount > 0 || (s.stageType === 'matchmaking' && s.placement !== null)),
             };
         });
         

@@ -62,7 +62,8 @@ const CompetitionPage = () => {
                 const transformedData = {
                     ...data,
                     participants: data.users || [],
-                    votes: data.votes || []
+                    votes: data.votes || [],
+                    matches: data.matches || []
                 };
                 
                 setCompetition(transformedData);
@@ -161,7 +162,8 @@ const CompetitionPage = () => {
             const transformedData = {
                 ...data,
                 participants: data.users || [],
-                votes: data.votes || []
+                votes: data.votes || [],
+                matches: data.matches || []
             };
             setCompetition(transformedData);
             
@@ -207,7 +209,8 @@ const CompetitionPage = () => {
                 const transformedData = {
                     ...data,
                     participants: data.users || [],
-                    votes: data.votes || []
+                    votes: data.votes || [],
+                    matches: data.matches || []
                 };
                 setCompetition(transformedData);
                 
@@ -380,7 +383,9 @@ const CompetitionPage = () => {
             // Refresh competition data to get updated matches
             const data = await CompetitionService.getCompetitionById(id);
             setCompetition(prev => ({
-                ...prev,
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || [],
                 matches: data.matches || []
             }));
         } catch (error) {
@@ -416,7 +421,9 @@ const CompetitionPage = () => {
             // Refresh competition data to get updated matches
             const data = await CompetitionService.getCompetitionById(id);
             setCompetition(prev => ({
-                ...prev,
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || [],
                 matches: data.matches || []
             }));
         } catch (error) {
@@ -493,7 +500,9 @@ const CompetitionPage = () => {
             // Refresh competition data
             const data = await CompetitionService.getCompetitionById(id);
             setCompetition(prev => ({
-                ...prev,
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || [],
                 matches: data.matches || []
             }));
         } catch (error) {
@@ -533,7 +542,9 @@ const CompetitionPage = () => {
             // Refresh competition data
             const data = await CompetitionService.getCompetitionById(id);
             setCompetition(prev => ({
-                ...prev,
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || [],
                 matches: data.matches || []
             }));
             

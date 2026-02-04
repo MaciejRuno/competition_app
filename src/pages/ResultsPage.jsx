@@ -36,7 +36,8 @@ const ResultsPage = () => {
             const transformedData = {
                 ...competitionData,
                 participants: competitionData.users || [],
-                stages: competitionData.stages || []
+                stages: competitionData.stages || [],
+                matches: competitionData.matches || []
             };
             
             setCompetition(transformedData);
@@ -55,16 +56,24 @@ const ResultsPage = () => {
                         nickname: userScore.nickname,
                         isGuest: false, // API doesn't track guest status for results
                         finalScore: userScore.hasVotes ? userScore.finalScore : null,
-                        totalVotes: userScore.stageScores.reduce((sum, s) => sum + s.votesCount, 0),
+                        totalVotes: userScore.stageScores.reduce((sum, s) => {
+                            // Count votes for normal/ranking stages, and placements for matchmaking stages
+                            if (s.stageType === 'matchmaking') {
+                                return sum + (s.placement !== null ? 1 : 0);
+                            }
+                            return sum + s.votesCount;
+                        }, 0),
                         stageScores: userScore.stageScores.map(s => {
                             // Find the stage to check if it's a ranking stage
                             const stage = (competitionData.stages || []).find(st => st.id === s.stageId);
                             const isRankingStage = stage?.type === 'ranking';
                             
-                            let score = s.votesCount > 0 ? s.averageScore : null;
+                            // For normal stages: need votes; for matchmaking/ranking: need placement
+                            const isMatchmakingStage = stage?.type === 'matchmaking';
+                            let score = (s.votesCount > 0 || ((isRankingStage || isMatchmakingStage) && s.placement !== null)) ? s.averageScore : null;
                             
-                            // For ranking stages, recalculate score if API returned raw placement
-                            if (isRankingStage && score !== null && s.placement) {
+                            // For ranking/matchmaking stages, recalculate score if API returned raw placement
+                            if ((isRankingStage || isMatchmakingStage) && score !== null && s.placement) {
                                 const rankingConfig = stage.rankingConfig || {};
                                 const calculatedScore = calculateRankingScore(
                                     Math.round(s.placement),
@@ -184,7 +193,8 @@ const ResultsPage = () => {
         );
     }
 
-    const hasVotes = leaderboard.some(entry => entry.totalVotes > 0);
+    // Check if we have any scores - either from votes (normal/ranking stages) or matchmaking results
+    const hasScores = leaderboard.some(entry => entry.totalVotes > 0 || entry.finalScore !== null);
 
     return (
         <div className={styles.resultsPage}>
@@ -215,7 +225,7 @@ const ResultsPage = () => {
                         <h3>No participants yet</h3>
                         <p>Share the invite link to bring people in!</p>
                     </div>
-                ) : !hasVotes ? (
+                ) : !hasScores ? (
                     <div className={styles.emptyState}>
                         <h3>No votes yet</h3>
                         <p>Waiting for the first votes to be cast...</p>
@@ -226,7 +236,7 @@ const ResultsPage = () => {
                         <div className={styles.tableHeader}>
                             <div className={styles.rankCol}>Rank</div>
                             <div className={styles.nameCol}>Participant</div>
-                            <div className={styles.votesCol}>Votes</div>
+                            <div className={styles.votesCol}>Results</div>
                             <div className={styles.scoreCol}>Final Score</div>
                             <div className={styles.expandCol}></div>
                         </div>
