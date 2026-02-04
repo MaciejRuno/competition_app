@@ -289,7 +289,9 @@ export function hasReceivedVotes(votes, participantId) {
  * @returns {Object} Progress statistics
  */
 export function getVotingProgress(votes, voterId, stages, participants) {
-    const votableParticipants = participants.filter(p => p.id !== voterId);
+    const votableParticipants = participants.filter(
+        p => p.id !== voterId && !p.isGuest && p.isParticipant !== false
+    );
     const totalPossibleVotes = stages.length * votableParticipants.length;
     
     const votesCast = votes.filter(v => v.voterId === voterId).length;
