@@ -1,0 +1,297 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import { getCompetition } from '@/services/storageService';
+import { getLeaderboard } from '@/services/scoringService';
+
+import styles from './ResultsPage.module.css';
+
+/**
+ * Results Page - Live Leaderboard
+ * Displays real-time leaderboard with stage breakdown
+ */
+const ResultsPage = () => {
+    const { id } = useParams();
+    
+    const [competition, setCompetition] = useState(null);
+    const [leaderboard, setLeaderboard] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [expandedParticipant, setExpandedParticipant] = useState(null);
+    const [lastUpdated, setLastUpdated] = useState(new Date());
+
+    // Load competition and calculate leaderboard
+    const loadData = () => {
+        const data = getCompetition(id);
+        
+        if (!data) {
+            setError('Competition not found');
+            setLoading(false);
+            return;
+        }
+        
+        setCompetition(data);
+        const board = getLeaderboard(data);
+        setLeaderboard(board);
+        setLastUpdated(new Date());
+        setLoading(false);
+    };
+
+    useEffect(() => {
+        loadData();
+        
+        // Subscribe to storage changes for cross-tab sync
+        const handleStorageChange = (e) => {
+            if (e.key === 'scoring_app_competitions') {
+                loadData();
+            }
+        };
+        
+        window.addEventListener('storage', handleStorageChange);
+        
+        // Also poll for changes every 2 seconds (for same-tab updates)
+        const interval = setInterval(loadData, 2000);
+        
+        return () => {
+            window.removeEventListener('storage', handleStorageChange);
+            clearInterval(interval);
+        };
+    }, [id]);
+
+    // Get participant display name
+    const getParticipantName = (participant) => {
+        if (participant.nickname) return participant.nickname;
+        const guestNumber = competition?.participants
+            ?.filter(p => p.isGuest)
+            ?.findIndex(p => p.id === participant.participantId) + 1;
+        return `Guest #${guestNumber || 1}`;
+    };
+
+    // Toggle stage breakdown
+    const toggleExpand = (participantId) => {
+        setExpandedParticipant(prev => 
+            prev === participantId ? null : participantId
+        );
+    };
+
+    // Get rank style (for top 3)
+    const getRankStyle = (rank) => {
+        switch (rank) {
+            case 1: return styles.rankFirst;
+            case 2: return styles.rankSecond;
+            case 3: return styles.rankThird;
+            default: return '';
+        }
+    };
+
+    // Get rank icon
+    const getRankIcon = (rank) => {
+        switch (rank) {
+            case 1: return '🥇';
+            case 2: return '🥈';
+            case 3: return '🥉';
+            default: return rank;
+        }
+    };
+
+    // Calculate normalized stage weights for display
+    const getNormalizedWeight = (stage) => {
+        const totalWeight = competition.stages.reduce((sum, s) => sum + s.weight, 0);
+        if (totalWeight === 0) return 0;
+        return Math.round((stage.weight / totalWeight) * 100);
+    };
+
+    if (loading) {
+        return (
+            <div className={styles.loading}>
+                <div className={styles.spinner} />
+                <p>Loading results...</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className={styles.error}>
+                <h2>Error</h2>
+                <p>{error}</p>
+                <Link to="/">
+                    <Button variant="primary">Go Home</Button>
+                </Link>
+            </div>
+        );
+    }
+
+    const hasVotes = leaderboard.some(entry => entry.totalVotes > 0);
+
+    return (
+        <div className={styles.resultsPage}>
+            {/* Header */}
+            <header className={styles.header}>
+                <div className={styles.headerContent}>
+                    <h1 className={styles.title}>{competition.name}</h1>
+                    <div className={styles.subtitle}>
+                        <span className={styles.liveBadge}>● Live</span>
+                        <span className={styles.updateTime}>
+                            Updated: {lastUpdated.toLocaleTimeString()}
+                        </span>
+                    </div>
+                </div>
+                <div className={styles.headerActions}>
+                    <Link to={`/c/${id}`}>
+                        <Button variant="outline">
+                            Back to Voting
+                        </Button>
+                    </Link>
+                </div>
+            </header>
+
+            {/* Leaderboard */}
+            <Card className={styles.leaderboardCard}>
+                {leaderboard.length === 0 ? (
+                    <div className={styles.emptyState}>
+                        <h3>No participants yet</h3>
+                        <p>Share the invite link to bring people in!</p>
+                    </div>
+                ) : !hasVotes ? (
+                    <div className={styles.emptyState}>
+                        <h3>No votes yet</h3>
+                        <p>Waiting for the first votes to be cast...</p>
+                    </div>
+                ) : (
+                    <div className={styles.leaderboard}>
+                        {/* Table Header */}
+                        <div className={styles.tableHeader}>
+                            <div className={styles.rankCol}>Rank</div>
+                            <div className={styles.nameCol}>Participant</div>
+                            <div className={styles.votesCol}>Votes</div>
+                            <div className={styles.scoreCol}>Final Score</div>
+                            <div className={styles.expandCol}></div>
+                        </div>
+                        
+                        {/* Table Rows */}
+                        {leaderboard.map((entry) => (
+                            <React.Fragment key={entry.participantId}>
+                                <div 
+                                    className={`${styles.tableRow} ${getRankStyle(entry.rank)}`}
+                                    onClick={() => toggleExpand(entry.participantId)}
+                                >
+                                    <div className={styles.rankCol}>
+                                        <span className={styles.rankBadge}>
+                                            {getRankIcon(entry.rank)}
+                                        </span>
+                                    </div>
+                                    <div className={styles.nameCol}>
+                                        <span className={styles.participantName}>
+                                            {getParticipantName(entry)}
+                                        </span>
+                                        {entry.isGuest && (
+                                            <span className={styles.guestBadge}>Guest</span>
+                                        )}
+                                    </div>
+                                    <div className={styles.votesCol}>
+                                        {entry.totalVotes}
+                                    </div>
+                                    <div className={styles.scoreCol}>
+                                        {entry.finalScore !== null ? (
+                                            <span className={styles.finalScore}>
+                                                {entry.finalScore.toFixed(2)}
+                                            </span>
+                                        ) : (
+                                            <span className={styles.noScore}>—</span>
+                                        )}
+                                    </div>
+                                    <div className={styles.expandCol}>
+                                        <button 
+                                            className={styles.expandButton}
+                                            aria-label={expandedParticipant === entry.participantId ? 'Collapse' : 'Expand'}
+                                        >
+                                            {expandedParticipant === entry.participantId ? '▼' : '▶'}
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                {/* Stage Breakdown */}
+                                {expandedParticipant === entry.participantId && (
+                                    <div className={styles.breakdown}>
+                                        <div className={styles.breakdownHeader}>
+                                            <span>Stage</span>
+                                            <span>Weight</span>
+                                            <span>Score</span>
+                                            <span>Votes</span>
+                                        </div>
+                                        {entry.stageScores.map((stageScore) => (
+                                            <div 
+                                                key={stageScore.stageId} 
+                                                className={styles.breakdownRow}
+                                            >
+                                                <span className={styles.breakdownStage}>
+                                                    {stageScore.stageName}
+                                                </span>
+                                                <span className={styles.breakdownWeight}>
+                                                    {getNormalizedWeight(
+                                                        competition.stages.find(s => s.id === stageScore.stageId)
+                                                    )}%
+                                                </span>
+                                                <span className={styles.breakdownScore}>
+                                                    {stageScore.score !== null 
+                                                        ? stageScore.score.toFixed(2) 
+                                                        : '—'
+                                                    }
+                                                </span>
+                                                <span className={styles.breakdownVotes}>
+                                                    {stageScore.voteCount}
+                                                </span>
+                                            </div>
+                                        ))}
+                                        <div className={styles.breakdownFormula}>
+                                            Final Score = Σ(Stage Score × Stage Weight)
+                                        </div>
+                                    </div>
+                                )}
+                            </React.Fragment>
+                        ))}
+                    </div>
+                )}
+            </Card>
+
+            {/* Legend / Info */}
+            <div className={styles.infoSection}>
+                <Card className={styles.infoCard}>
+                    <h3>How Scoring Works</h3>
+                    <ul className={styles.infoList}>
+                        <li>
+                            <strong>Stage Scores:</strong> Weighted average of all votes for that stage.
+                            Guest votes count at 0.5× weight.
+                        </li>
+                        <li>
+                            <strong>Final Score:</strong> Sum of stage scores multiplied by normalized stage weights.
+                        </li>
+                        <li>
+                            <strong>Tie Breaking:</strong> If scores are tied, the participant with more votes wins. 
+                            If still tied, sorted alphabetically.
+                        </li>
+                    </ul>
+                </Card>
+
+                <Card className={styles.stagesCard}>
+                    <h3>Stages</h3>
+                    <div className={styles.stagesList}>
+                        {competition.stages.map(stage => (
+                            <div key={stage.id} className={styles.stageItem}>
+                                <span className={styles.stageName}>{stage.name}</span>
+                                <span className={styles.stageWeight}>
+                                    Weight: {getNormalizedWeight(stage)}%
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            </div>
+        </div>
+    );
+};
+
+export default ResultsPage;
