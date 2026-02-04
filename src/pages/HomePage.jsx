@@ -68,7 +68,7 @@ const HomePage = () => {
         }
     };
 
-    const handleJoinCompetition = async (competitionId) => {
+    const handleJoinCompetition = async (competitionId, isGuest = false) => {
         const trimmedNickname = nickname.trim();
         
         // Validate nickname
@@ -85,17 +85,21 @@ const HomePage = () => {
             return;
         }
         
-        setJoiningId(competitionId);
+        setJoiningId(isGuest ? `guest-${competitionId}` : competitionId);
         setJoinErrors({});
         
         try {
             const user = await CompetitionService.joinCompetition(
                 competitionId,
-                trimmedNickname
+                trimmedNickname,
+                isGuest
             );
             
             // Store user info in session
-            sessionStorage.setItem(`competition_${competitionId}_participant`, user.id);
+            const storageKey = isGuest 
+                ? `competition_${competitionId}_guest`
+                : `competition_${competitionId}_participant`;
+            sessionStorage.setItem(storageKey, user.id);
             
             // Redirect to competition page
             navigate(`/c/${competitionId}`);
@@ -339,16 +343,27 @@ const HomePage = () => {
                                                 {joinErrors[competition.id]}
                                             </Alert>
                                         )}
-                                        <Button
-                                            variant="primary"
-                                            onClick={() => handleJoinCompetition(competition.id)}
-                                            loading={joiningId === competition.id}
-                                            disabled={!nickname.trim()}
-                                            fullWidth
-                                            endIcon={<ArrowForwardIcon />}
-                                        >
-                                            Join Competition
-                                        </Button>
+                                        <Box sx={{ display: 'flex', gap: 1 }}>
+                                            <Button
+                                                variant="primary"
+                                                onClick={() => handleJoinCompetition(competition.id, false)}
+                                                loading={joiningId === competition.id}
+                                                disabled={!nickname.trim() || joiningId === `guest-${competition.id}`}
+                                                fullWidth
+                                                endIcon={<ArrowForwardIcon />}
+                                            >
+                                                Join
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                onClick={() => handleJoinCompetition(competition.id, true)}
+                                                loading={joiningId === `guest-${competition.id}`}
+                                                disabled={!nickname.trim() || joiningId === competition.id}
+                                                fullWidth
+                                            >
+                                                Join as Guest
+                                            </Button>
+                                        </Box>
                                     </Box>
                                 </Paper>
                             </Grid>
