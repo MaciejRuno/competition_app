@@ -364,3 +364,68 @@ describe('CompetitionService', () => {
 - Debounce rapid voting operations
 - Cache computed scores to avoid recalculation on re-renders
 - Lazy load images if user avatars are added
+
+## Context Management (30k token limit)
+To stay within token limits while working efficiently:
+
+### Context Management Strategies
+
+**1. Work Incrementally**
+- Make one focused change at a time
+- Don't read entire large files at once
+- Process files section by section if they're large
+
+**2. Targeted Search**
+- Use `glob` and `grep` to find specific files/sections first
+- Read only the relevant files, not the whole project
+- Example: `grep` to find where a function is used, then read only that function
+
+**3. Use Explore Agents**
+- Delegate large codebase exploration tasks to explore agents
+- Give them clear, specific instructions
+- They return focused information in smaller chunks
+
+**4. Context Awareness**
+- Remember what you've read in current session
+- Don't re-read files unnecessarily
+- Save context by closing sessions or using new sessions for different tasks
+
+**5. Focused Editing**
+- Make minimal, targeted changes
+- Avoid adding excessive comments or explanations while working
+- Separate context-heavy planning from execution
+
+**6. Review Before Writing**
+- Always read relevant files before editing them
+- Use `git diff` to see exactly what's changing
+- Don't guess what a file contains - verify first
+
+**7. Session Management**
+- Start small - tackle one feature/bug at a time
+- Resume with fresh context for large refactors
+- Use separate sessions for different code areas
+
+### Practical Workflow
+
+1. **Search** → Find exact location
+2. **Read** → Targeted file reading only what's needed
+3. **Plan** → Break into tiny steps
+4. **Edit** → Make single change
+5. **Commit** → Save progress (when ready)
+
+### Task Management
+
+**1. Use todo.md File**
+- Create and maintain a todo.md file to track current progress
+- List tasks at the top, check off completed items
+- Keep the task list simple and actionable
+
+**2. One Task at a Time**
+- Work on exactly one task from todo.md per session
+- Complete the task fully before moving to the next
+- Don't multitask or switch between unrelated tasks
+
+**3. Context Clearing**
+- Clear context between tasks by starting a new session
+- Save important context in comments or documentation
+- Mark tasks complete before starting a new context
