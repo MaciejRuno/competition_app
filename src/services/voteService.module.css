@@ -1,0 +1,311 @@
+/* Vote Service Loading Styles */
+
+/* Loading Indicator */
+.vote-service__loader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+}
+
+.vote-service__voting-loader {
+    width: 48px;
+    height: 48px;
+    border: 5px solid #e5e7eb;
+    border-top-color: #10b981;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Loading Text */
+.vote-service__loading-text {
+    margin-top: 1rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* Success Message */
+.vote-service__success {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 2rem;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 0.5rem;
+    color: #10b981;
+    font-weight: 500;
+    animation: fadeSlideUp 0.3s ease;
+}
+
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Vote Button States */
+.vote-service__vote-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: 2px solid transparent;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.vote-service__vote-button--primary {
+    background: linear-gradient(135deg, #4f46e5, #4338ca);
+    color: white;
+}
+
+.vote-service__vote-button--primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4338ca, #3730a3);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+}
+
+.vote-service__vote-button--success {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+}
+
+.vote-service__vote-button--success:hover:not(:disabled) {
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.vote-service__vote-button--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.vote-service__vote-button--voted {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+}
+
+/* Vote Button Spinner */
+.vote-service__vote-spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+
+/* Vote Button Icon */
+.vote-service__vote-icon {
+    transition: transform 0.3s ease;
+}
+
+.vote-service__vote-button:hover .vote-service__vote-icon {
+    transform: scale(1.1);
+}
+
+/* Error Message */
+.vote-service__error {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 2rem;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 0.5rem;
+    color: #ef4444;
+    font-weight: 500;
+    animation: shake 0.5s ease;
+}
+
+@keyframes shake {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    25% {
+        transform: translateX(-5px);
+    }
+    75% {
+        transform: translateX(5px);
+    }
+}
+
+/* Rate Limit Alert */
+.vote-service__rate-limit {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 1.5rem;
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    border-radius: 0.5rem;
+    color: #d97706;
+    font-size: 0.875rem;
+    animation: fadeSlideUp 0.3s ease;
+}
+
+/* Vote Summary Card */
+.vote-service__summary-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 1rem 1.5rem;
+}
+
+.vote-service__summary-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #6b7280;
+    margin-bottom: 0.5rem;
+}
+
+.vote-service__summary-stats {
+    display: flex;
+    gap: 2rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+.vote-service__stat {
+    display: flex;
+    flex-direction: column;
+}
+
+.vote-service__stat-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.vote-service__stat-label {
+    font-size: 0.75rem;
+    color: #9ca3af;
+}
+
+/* Voting Progress */
+.vote-service__progress {
+    width: 100%;
+    height: 6px;
+    background: #e5e7eb;
+    border-radius: 3px;
+    overflow: hidden;
+    margin: 1rem 0;
+}
+
+.vote-service__progress-bar {
+    height: 100%;
+    line-height: 0;
+    font-size: 0;
+    vertical-align: bottom;
+    transition: width 0.3s ease;
+    animation: progressStripes 1s linear infinite;
+}
+
+@keyframes progressStripes {
+    from {
+        background-position: 1rem 0;
+    }
+    to {
+        background-position: 0 0;
+    }
+}
+
+/* Vote List */
+.vote-service__vote-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.vote-service__vote-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.375rem;
+    transition: all 0.2s ease;
+}
+
+.vote-service__vote-item:hover {
+    border-color: #4f46e5;
+    box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1);
+}
+
+.vote-service__vote-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.vote-service__vote-user {
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.vote-service__vote-target {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
+.vote-service__vote-score {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: #f3f4f6;
+    border-radius: 0.25rem;
+    font-weight: 600;
+    color: #10b981;
+}
+
+.vote-service__vote-date {
+    font-size: 0.75rem;
+    color: #9ca3af;
+}
+
+/* Empty State */
+.vote-service__empty-state {
+    text-align: center;
+    padding: 3rem;
+}
+
+.vote-service__empty-icon {
+    font-size: 3rem;
+    color: #d1d5db;
+    margin-bottom: 1rem;
+}
+
+.vote-service__empty-text {
+    font-size: 1rem;
+    color: #6b7280;
+}

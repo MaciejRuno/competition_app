@@ -1,0 +1,254 @@
+/* Modal Container */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 1rem;
+    pointer-events: auto;
+}
+
+/* Modal Hidden State */
+.modal--hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Modal Visible State */
+.modal--visible {
+    animation: modalFadeIn 0.3s ease forwards;
+}
+
+@keyframes modalFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* Modal Backdrop */
+.modal__backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+}
+
+/* Modal Content */
+.modal__content {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    max-height: 90vh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border-radius: 0.75rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    animation: modalContentSlideIn 0.3s ease forwards;
+}
+
+@keyframes modalContentSlideIn {
+    from {
+        transform: translateY(-30px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Modal Title */
+.modal__title {
+    margin: 0;
+    padding: 1.5rem 2rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1f2937;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+/* Modal Body */
+.modal__body {
+    padding: 2rem;
+    overflow-y: auto;
+    max-height: calc(90vh - 200px);
+}
+
+/* Modal Close Button */
+.modal__close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 0.25rem;
+    color: #6b7280;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.modal__close:hover {
+    background: #f3f4f6;
+    color: #1f2937;
+}
+
+/* Modal Size Variants */
+
+/* Small Modal */
+.modal--small .modal__content {
+    max-width: 500px;
+}
+
+.modal--small .modal__title {
+    padding: 1rem 1.5rem;
+    font-size: 1.25rem;
+}
+
+.modal--small .modal__body {
+    padding: 1rem 1.5rem;
+}
+
+/* Medium Modal (Default) */
+.modal--medium .modal__content {
+    max-width: 700px;
+}
+
+/* Large Modal */
+.modal--large .modal__content {
+    max-width: 900px;
+}
+
+.modal--large .modal__title {
+    padding: 2rem 2rem 1.5rem 2rem;
+    font-size: 1.75rem;
+}
+
+.modal--large .modal__body {
+    padding: 2rem;
+}
+
+/* Extra Large Modal */
+.modal--xlarge .modal__content {
+    max-width: 1200px;
+}
+
+/* Fullscreen Modal */
+.modal--fullscreen .modal__backdrop {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.modal--fullscreen .modal__content {
+    max-width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+    box-shadow: none;
+    animation: modalContentFull 0.3s ease forwards;
+}
+
+@keyframes modalContentFull {
+    from {
+        transform: scale(0.95);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.modal--fullscreen .modal__title {
+    padding: 1rem 2rem;
+    font-size: 1.5rem;
+}
+
+.modal--fullscreen .modal__body {
+    padding: 2rem;
+    max-height: calc(100vh - 100px);
+}
+
+/* Modal Responsive Design */
+
+/* Tablet */
+@media (max-width: 768px) {
+    .modal {
+        padding: 0;
+        align-items: flex-start;
+    }
+
+    .modal__content {
+        max-height: 100vh;
+        border-radius: 0;
+    }
+
+    .modal__close {
+        top: 0.5rem;
+        right: 0.5rem;
+        width: 2rem;
+        height: 2rem;
+    }
+
+    .modal__title {
+        padding: 1rem 1.5rem;
+    }
+
+    .modal__body {
+        padding: 1.5rem;
+        max-height: calc(100vh - 180px);
+    }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .modal {
+        padding: 0;
+    }
+
+    .modal__backdrop {
+        backdrop-filter: blur(2px);
+    }
+
+    .modal__content {
+        border-radius: 0;
+    }
+
+    .modal__title {
+        padding: 1rem;
+        font-size: 1.25rem;
+    }
+
+    .modal__body {
+        padding: 1rem;
+    }
+}
+
+/* Modal Animations */
+/* Transition classes are applied by the component */
+
+/* Focus Management */
+.modal:has(.modal__content:focus) {
+    outline: none;
+}
+
+/* Accessibility Enhancements */
+.modal[aria-hidden="true"] {
+    display: none;
+}

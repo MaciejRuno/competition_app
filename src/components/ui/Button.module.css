@@ -1,0 +1,152 @@
+/* Button Base Styles */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+    border: 2px solid transparent;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+    text-decoration: none;
+    white-space: nowrap;
+    position: relative;
+}
+
+/* Button Variants */
+.btn--primary {
+    background: linear-gradient(135deg, #4f46e5, #4338ca);
+    color: white;
+    border-color: transparent;
+}
+
+.btn--primary:hover {
+    background: linear-gradient(135deg, #4338ca, #3730a3);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    transform: translateY(-1px);
+}
+
+.btn--primary:active {
+    transform: translateY(0);
+}
+
+.btn--secondary {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+    border-color: transparent;
+}
+
+.btn--secondary:hover {
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    transform: translateY(-1px);
+}
+
+.btn--secondary:active {
+    transform: translateY(0);
+}
+
+.btn--outline {
+    background: transparent;
+    color: #4f46e5;
+    border-color: #4f46e5;
+}
+
+.btn--outline:hover {
+    background: rgba(79, 70, 229, 0.05);
+    box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1);
+}
+
+.btn--danger {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
+    border-color: transparent;
+}
+
+.btn--danger:hover {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+    transform: translateY(-1px);
+}
+
+.btn--danger:active {
+    transform: translateY(0);
+}
+
+/* Button Sizes */
+.btn--small {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.75rem;
+}
+
+.btn--large {
+    padding: 0.875rem 2rem;
+    font-size: 1rem;
+}
+
+/* Button Disabled State */
+.btn--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Button Loading State */
+.btn--loading {
+    min-width: 120px;
+}
+
+.btn__spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Button Icon */
+.btn__icon {
+    display: flex;
+    align-items: center;
+}
+
+/* Responsive Sizes */
+@media (max-width: 768px) {
+    .btn {
+        width: 100%;
+    }
+}
+
+/* Focus States */
+.btn:focus {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+}
+
+.btn--outline:focus {
+    outline-color: #4f46e5;
+}
+
+.btn--primary:focus {
+    outline-color: #4f46e5;
+}
+
+.btn--secondary:focus {
+    outline-color: #10b981;
+}
+
+.btn--danger:focus {
+    outline-color: #ef4444;
+}
