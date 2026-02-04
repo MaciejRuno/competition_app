@@ -38,10 +38,10 @@ const Modal = ({
             document.body.style.overflow = 'hidden';
         } else {
             setIsAnimating(false);
-            setTimeout(() => {
+            const timer = setTimeout(() => {
                 document.body.style.overflow = '';
-                onClose();
             }, 300);
+            return () => clearTimeout(timer);
         }
 
         return () => {
@@ -60,16 +60,16 @@ const Modal = ({
             return;
         }
         setIsAnimating(false);
-    };
-
-    const handleKeyDown = (e) => {
-        if (e.key === 'Escape' && closeOnEscape && isOpen) {
-            handleClose();
-        }
+        onClose();
     };
 
     useEffect(() => {
-        if (isOpen) {
+        if (isOpen && closeOnEscape) {
+            const handleKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    handleClose();
+                }
+            };
             document.addEventListener('keydown', handleKeyDown);
             return () => {
                 document.removeEventListener('keydown', handleKeyDown);

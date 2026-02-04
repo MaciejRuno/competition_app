@@ -1,232 +1,151 @@
-# Scoring App Scaffolding Progress
+# Scoring App - Implementation Plan
 
-## Completed Setup
+Based on DESIGN.md - A lightweight, login-free competitive scoring application with live results.
 
-### Infrastructure Configuration
-- ✅ Vite React project initialized
-- ✅ Base dependencies installed (React 19, Vite, ESLint)
-- ✅ Vitest and testing libraries installed:
-  - @testing-library/react
-  - @testing-library/jest-dom
-  - @testing-library/user-event
-  - jsdom
-  - vitest
-- ✅ Directory structure created:
-  - src/components/ui/ (UI components directory)
-  - src/components/layout/ (Layout components directory)
-  - src/services/ (API services directory)
-  - src/types/ (Type definitions directory)
-  - src/utils/ (Utility functions directory)
-  - tests/ (Test files directory)
+---
 
-### Configuration Files
-- ✅ vitest.config.js - Test configuration with jsdom environment
-- ✅ vite.config.js - Vite configuration with React plugin and path aliases
-- ✅ tests/setup.js - Test setup with jsdom and providers
-- ✅ App.css - Global styles with CSS Modules syntax
-- ✅ App.jsx - Main application component structure
-- ✅ index.css - Global CSS resets and utilities
+## Phase 1: Core Data Layer
 
-### Type Definitions (JSDoc)
-- ✅ src/types/competition.js - Competition, User, Stage, Vote interfaces
-- ✅ src/types/vote.js - Vote types and interfaces
-- ✅ src/types/stage.js - Stage configuration and score types
-- ✅ src/types/index.js - Type exports
+### 1.1 Storage Service
+- [ ] Create `src/services/storageService.js`
+  - `getCompetition(id)` - Retrieve competition by ID
+  - `saveCompetition(competition)` - Save/update competition
+  - `generateId()` - Generate unique competition ID
+  - localStorage wrapper with error handling
 
-### Utility Functions
-- ✅ src/utils/helpers.js - Debounce, throttle, formatting, calculations
-- ✅ src/utils/validation.js - Email, nickname, score validation
+### 1.2 Scoring Engine
+- [ ] Create `src/services/scoringService.js`
+  - `calculateStageScore(votes, targetId)` - Weighted average per stage
+  - `calculateFinalScore(competition, participantId)` - Sum of weighted stage scores
+  - `getLeaderboard(competition)` - Sort participants by final score
+  - Handle ties by vote count, then alphabetically
 
-## Still To Do
+### 1.3 Type Definitions (Update)
+- [ ] Update `src/types/competition.js` with new fields
+- [ ] Ensure all types match DESIGN.md data model
 
-### Core Components (Completed)
-- ✅ src/components/ui/Button.js - Reusable button component
-  - Variants: primary, secondary, outline, danger
-  - Loading states
-  - Icon support
-  - Accessibility attributes
+---
 
-- ✅ src/components/ui/Button.module.css - Button styles (CSS Modules)
-  - Button variants styling
-  - Hover, focus, disabled states
-  - Size variations
-  - Loading spinner animation
+## Phase 2: Page Components
 
-- ✅ src/components/ui/Card.js - Card component
-  - Title, content, footer sections
-  - Optional image support
-  - Hover effects
+### 2.1 Home Page - Create Competition
+- [ ] Create `src/pages/HomePage.jsx`
+  - Nickname input (required, 2-30 chars)
+  - Competition name input (required, 3-50 chars)
+  - Dynamic stage configuration:
+    - Add/remove stage buttons
+    - Stage name input
+    - Weight input (positive number)
+  - Create button → generates competition, redirects to `/c/{id}`
 
-- ✅ src/components/ui/Card.module.css - Card styles (CSS Modules)
-  - Card layout and typography
-  - Image styling
-  - Footer section styling
+### 2.2 Competition Page - Join & Vote
+- [ ] Create `src/pages/CompetitionPage.jsx`
+  - Check if user already has a nickname for this competition
+  - Show join modal if new user (nickname optional)
+  - Display all stages and participants
+  - Voting grid: rows=participants, columns=stages
+  - Score input (0-100) per cell
+  - Prevent self-voting
+  - Auto-save votes to storage
+  - "View Results" button → `/c/{id}/results`
 
-- ✅ src/components/ui/Input.js - Input component
-  - Controlled input with state
-  - Label and error message rendering
-  - Validation feedback
-  - Focus states
+### 2.3 Results Page - Live Leaderboard
+- [ ] Create `src/pages/ResultsPage.jsx`
+  - Real-time leaderboard (recalculates on every vote change)
+  - Participant rank, name, final score
+  - Expandable stage breakdown
+  - Vote count per participant
+  - "Live" indicator badge
+  - Auto-refresh or subscribe to storage changes
 
-- ✅ src/components/ui/Input.module.css - Input styles (CSS Modules)
-  - Input field styling
-  - Focus and error states
-  - Validation feedback styling
+---
 
-- ✅ src/components/ui/Modal.js - Modal component
-  - Open/close state management
-  - Backdrop click handling
-  - Keyboard event handling (ESC to close)
-  - Animation effects
+## Phase 3: UI Components
 
-- ✅ src/components/ui/Modal.module.css - Modal styles (CSS Modules)
-  - Modal positioning and animation
-  - Backdrop styling
-  - Accessibility focus management
+### 3.1 Competition Components
+- [ ] Create `src/components/StageConfig.jsx` - Stage configuration in create form
+- [ ] Create `src/components/VotingGrid.jsx` - Matrix of score inputs
+- [ ] Create `src/components/ScoreInput.jsx` - 0-100 input with validation
+- [ ] Create `src/components/Leaderboard.jsx` - Ranked results table
+- [ ] Create `src/components/StageBreakdown.jsx` - Expandable per-stage scores
+- [ ] Create `src/components/JoinModal.jsx` - Nickname entry modal
+- [ ] Create `src/components/InviteLink.jsx` - Copy-to-clipboard invite link
 
-### Layout Components (Completed)
-- ✅ src/components/layout/Header.js - Header component
-  - Navigation menu structure
-  - Logo/marketing section
-  - User authentication display
+### 3.2 Utility Components
+- [ ] Create `src/components/ParticipantBadge.jsx` - Display name with guest indicator
+- [ ] Create `src/components/ProgressBar.jsx` - Voting completion percentage
 
-- ✅ src/components/layout/Header.module.css - Header styles (CSS Modules)
-  - Header layout and styling
-  - Navigation menu styling
-  - Responsive mobile menu
+---
 
-- ✅ src/components/layout/Footer.js - Footer component
-  - Copyright notice
-  - External links
-  - Social media links placeholder
+## Phase 4: Routing
 
-- ✅ src/components/layout/Footer.module.css - Footer styles (CSS Modules)
-  - Footer layout and typography
+- [ ] Update `src/App.jsx` with routes:
+  - `/` → HomePage
+  - `/c/:id` → CompetitionPage
+  - `/c/:id/results` → ResultsPage
+- [ ] Handle 404 for invalid competition IDs
+- [ ] Redirect to home if competition not found
 
-### Service Layer (Completed)
-- ✅ src/services/competitionService.js - Competition API service
-  - getCompetitions() - Fetch all competitions
-  - getCompetitionById(id) - Get specific competition
-  - createCompetition(data) - Create new competition
-  - joinCompetition(competitionId, nickname) - Join existing competition
-  - Error handling and retry logic
-  - Rate limiting considerations
+---
 
-- ✅ src/services/competitionService.module.css - Competition service styles
+## Phase 5: Integration & Polish
 
-- ✅ src/services/voteService.js - Vote API service
-  - submitVote(voteData) - Submit new vote
-  - deleteVote(voteId) - Remove existing vote
-  - getUserVote(userId, competitionId) - Get user's votes
-  - calculateUserScores(competitionId) - Calculate all scores
-  - Rate limiting and duplicate prevention
+### 5.1 Real-time Updates
+- [ ] Implement storage event listener for cross-tab sync
+- [ ] Results page updates when votes change in other tabs
+- [ ] Debounce rapid vote submissions
 
-- ✅ src/services/voteService.module.css - Vote service styles
+### 5.2 Validation & Error Handling
+- [ ] Form validation with user-friendly messages
+- [ ] Handle localStorage quota exceeded
+- [ ] Handle invalid competition IDs gracefully
 
-- ✅ src/services/index.js - Service exports
+### 5.3 Styling
+- [ ] Create `src/pages/HomePage.module.css`
+- [ ] Create `src/pages/CompetitionPage.module.css`
+- [ ] Create `src/pages/ResultsPage.module.css`
+- [ ] Responsive design for mobile voting
 
-### Example Components (Completed)
-- ✅ src/components/StageCard.js - Stage voting display
-  - Stage metadata display
-  - Average score display
-  - Score input
-  - Vote submission
+---
 
-- ✅ src/components/StageCard.module.css - Stage card styles (CSS Modules)
-  - Stage card layout
-  - Score display styling
-  - Vote interaction styling
+## Phase 6: Testing
 
-- ✅ App.jsx - Main app component with routing and layout
-  - Import components
-  - Create main layout structure
-  - Setup navigation routes
+### 6.1 Service Tests
+- [ ] `tests/services/storageService.test.js`
+- [ ] `tests/services/scoringService.test.js`
 
-### Test Files (Completed)
-- ✅ tests/setup.js - Test setup with jsdom and providers
+### 6.2 Component Tests
+- [ ] `tests/pages/HomePage.test.jsx`
+- [ ] `tests/pages/CompetitionPage.test.jsx`
+- [ ] `tests/pages/ResultsPage.test.jsx`
+- [ ] `tests/components/VotingGrid.test.jsx`
+- [ ] `tests/components/Leaderboard.test.jsx`
 
-### Build Mode
+### 6.3 Integration Tests
+- [ ] End-to-end: Create → Join → Vote → View Results
+- [ ] Multi-user simulation (guest vs participant weights)
 
-### Additional Setup (Not Started)
-  - ✅ Update package.json scripts
-    - Add `test` script: `vitest`
-    - Add `test:ui` script: `vitest --ui`
-    - Add `test:coverage` script: `vitest --coverage`
-    - Update README with testing instructions
+---
 
-  - ✅ Create README.md with:
-  - Project overview
-  - Installation instructions
-  - Development steps (npm run dev)
-  - Running tests
-  - Project structure
-  - Contributing guidelines
+## Implementation Order (Recommended)
 
-## Current State
+1. **Start with**: Storage service + Scoring engine (foundation)
+2. **Then**: HomePage (create competition)
+3. **Then**: CompetitionPage (join + voting)
+4. **Then**: ResultsPage (live leaderboard)
+5. **Finally**: Polish, tests, edge cases
 
-### Working Structure:
-```
-scoring-app2/
-├── public/
-├── src/
-│   ├── components/       # All UI and layout components complete ✅
-│   │   ├── ui/           # Button, Card, Input, Modal
-│   │   └── layout/       # Header, Footer
-│   ├── services/         # CompetitionService, VoteService complete ✅
-│   ├── types/            # All type definitions complete ✅
-│   ├── utils/            # All utility functions complete ✅
-│   ├── App.css           # Complete CSS Modules styles
-│   ├── App.jsx           # Main app with component structure
-│   ├── index.css         # Complete global styles
-│   └── main.jsx          # React entry point
-├── tests/                # Test setup file created ✅
-├── package.json          Updated with test scripts ✅
-├── vite.config.js         Vite configuration ✅
-├── vitest.config.js       Vitest configuration ✅
-├── TODO.md               Project tracking ✅
-├── AGENTS.md             Development guidelines ✅
-└── README.md             Needs project-specific documentation
-```
+---
 
-## Next Steps Priority
+## Acceptance Criteria
 
-1. **High Priority** - Create Comprehensive Tests
-    - tests/components/*.test.js - Component tests
-    - tests/utils/*.test.js - Utility function tests
-
-2. **Medium Priority** - Documentation
-    - Update README.md with project overview
-    - Add component documentation
-    - Add usage examples
-
-## Completion Summary
-
-### Completed Tasks
-- ✅ Project scaffolding and infrastructure setup
-- ✅ Type definitions and interfaces
-- ✅ Utility functions (helpers, validation)
-- ✅ UI components (Button, Card, Input, Modal)
-- ✅ Layout components (Header, Footer)
-- ✅ Service layer (CompetitionService, VoteService)
-- ✅ Example component (StageCard)
-- ✅ App.jsx with routing and layout
-- ✅ Test configuration and setup
-- ✅ Package.json with test scripts
-
-### Remaining Tasks
-- 📝 Create comprehensive test files for components and utilities
-- 📝 Update README.md with project-specific documentation
-
-## Notes
-
-- All imports follow the required order: React → libraries → local imports
-- CSS Modules are used for all component styling (e.g., `.className.module.css`)
-- JSDoc comments added to all components, functions, and types
-- Type definitions are properly exported
-- Utility functions are module-encapsulated with proper exports
-- Test configuration is ready for Vitest testing
-- Project is set up for development with hot module replacement
-
-## Build Mode
-
-The project is ready for implementation. Use `npm run dev` to start development server after completing remaining components.
+- [ ] User can create a competition with multiple weighted stages
+- [ ] Creator automatically becomes first participant
+- [ ] Invite link can be shared and copied
+- [ ] Others can join with or without nickname (guests)
+- [ ] Participants can vote 0-100 on others (not themselves)
+- [ ] Guest votes count at 0.5 weight
+- [ ] Results calculate correctly using weighted average formula
+- [ ] Leaderboard updates live as votes come in
+- [ ] Stage breakdown visible on results page
+- [ ] Data persists across browser refreshes

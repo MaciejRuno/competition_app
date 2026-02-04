@@ -365,9 +365,6 @@ describe('CompetitionService', () => {
 - Cache computed scores to avoid recalculation on re-renders
 - Lazy load images if user avatars are added
 
-## Context Management (30k token limit)
-To stay within token limits while working efficiently:
-
 ### Context Management Strategies
 
 **1. Work Incrementally**
@@ -432,8 +429,3 @@ To stay within token limits while working efficiently:
 - Use `git status`, `git diff`, and `git log` before committing to review changes
 - Only commit when explicitly asked - never proactively commit without permission
 - Never force push to main/master unless requested - avoid git rebase during regular development
-
-**4. Context Clearing**
-- Clear context between tasks by starting a new session
-- Save important context in comments or documentation
-- Mark tasks complete before starting a new context
