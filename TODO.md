@@ -1,245 +1,157 @@
-# Scoring App Scaffolding Progress
+# Project TODO
 
-## Completed Setup
+## In Progress
 
-### Infrastructure Configuration
-- ✅ Vite React project initialized
-- ✅ Base dependencies installed (React 19, Vite, ESLint)
-- ✅ Vitest and testing libraries installed:
-  - @testing-library/react
-  - @testing-library/jest-dom
-  - @testing-library/user-event
-  - jsdom
-  - vitest
-- ✅ Directory structure created:
-  - src/components/ui/ (UI components directory)
-  - src/components/layout/ (Layout components directory)
-  - src/services/ (API services directory)
-  - src/types/ (Type definitions directory)
-  - src/utils/ (Utility functions directory)
-  - tests/ (Test files directory)
+## Upcoming
 
-### Configuration Files
-- ✅ vitest.config.js - Test configuration with jsdom environment
-- ✅ vite.config.js - Vite configuration with React plugin and path aliases
-- ✅ tests/setup.js - Test setup with jsdom and providers
-- ✅ App.css - Global styles with CSS Modules syntax
-- ✅ App.jsx - Main application component structure
-- ✅ index.css - Global CSS resets and utilities
+### Phase 1: Material UI Integration
+- [ ] Install MUI dependencies
+  - @mui/material
+  - @mui/icons-material
+  - @emotion/react
+  - @emotion/styled
+- [ ] Configure MUI theme
+  - Create theme.js with custom palette
+  - Set up ThemeProvider in main.jsx
+  - Define typography scale
+- [ ] Replace existing UI components with MUI
+  - [ ] Button → MUI Button
+  - [ ] Card → MUI Card
+  - [ ] Input → MUI TextField
+  - [ ] Modal → MUI Dialog
+- [ ] Replace layout components
+  - [ ] Header → MUI AppBar
+  - [ ] Footer → MUI Box/Paper
+- [ ] Update global styles
+  - Remove legacy CSS modules
+  - Use MUI sx prop or styled components
+  - Ensure responsive design with MUI breakpoints
 
-### Type Definitions (JSDoc)
-- ✅ src/types/competition.js - Competition, User, Stage, Vote interfaces
-- ✅ src/types/vote.js - Vote types and interfaces
-- ✅ src/types/stage.js - Stage configuration and score types
-- ✅ src/types/index.js - Type exports
+### Phase 2: SQLite Backend Setup
+- [ ] Create server directory structure
+  - server/
+    - index.js (Express entry)
+    - db.js (SQLite connection)
+    - routes/
+    - middleware/
+- [ ] Install server dependencies
+  - express
+  - better-sqlite3
+  - cors
+  - dotenv
+- [ ] Design SQLite schema
+  - competitions table
+  - users table
+  - stages table
+  - votes table
+- [ ] Create database initialization script
+  - Auto-create tables on first run
+  - Handle migrations
+- [ ] Implement REST API endpoints
+  - GET /api/competitions
+  - GET /api/competitions/:id
+  - POST /api/competitions
+  - POST /api/competitions/:id/join
+  - POST /api/votes
+  - GET /api/competitions/:id/scores
+- [ ] Update frontend services
+  - Replace localStorage with fetch calls
+  - Add error handling for network failures
+  - Add loading states
+- [ ] Update package.json scripts
+  - Add server start script
+  - Concurrent dev server (frontend + backend)
 
-### Utility Functions
-- ✅ src/utils/helpers.js - Debounce, throttle, formatting, calculations
-- ✅ src/utils/validation.js - Email, nickname, score validation
+### Phase 3: Negative Weight Support
+- [ ] Update stage configuration UI
+  - Replace weight input with bidirectional slider
+  - Range: -100 to +100
+  - Visual center at 0
+  - Green gradient for positive, red for negative
+  - Display current value with sign (+/-)
+- [ ] Update Stage type definition
+  - Allow negative weight values
+  - Add validation for weight range
+- [ ] Update score calculation logic
+  - Support negative weight multiplication
+  - Handle edge cases (e.g., all negative weights)
+- [ ] Update UI indicators
+  - Show penalty icon for negative weight stages
+  - Display weight sign in stage cards
+  - Color-code stage headers (green/red)
 
-## Still To Do
+### Phase 4: Testing & Polish
+- [ ] Write API endpoint tests
+- [ ] Update component tests for MUI
+- [ ] Test negative weight calculations
+- [ ] Add error boundaries
+- [ ] Add loading skeletons
+- [ ] Test concurrent voting scenarios
 
-### Core Components (Completed)
-- ✅ src/components/ui/Button.js - Reusable button component
-  - Variants: primary, secondary, outline, danger
-  - Loading states
-  - Icon support
-  - Accessibility attributes
+## Completed
 
-- ✅ src/components/ui/Button.module.css - Button styles (CSS Modules)
-  - Button variants styling
-  - Hover, focus, disabled states
-  - Size variations
-  - Loading spinner animation
+## Decisions Summary
 
-- ✅ src/components/ui/Card.js - Card component
-  - Title, content, footer sections
-  - Optional image support
-  - Hover effects
+| Feature | Choice | Notes |
+|---------|--------|-------|
+| **UI** | Material UI (MUI) | Full component library with icons |
+| **Storage** | SQLite | File-based, no separate DB server |
+| **Negative Weights** | Direct input + Bidirectional slider | Range -100 to +100, visual color coding |
 
-- ✅ src/components/ui/Card.module.css - Card styles (CSS Modules)
-  - Card layout and typography
-  - Image styling
-  - Footer section styling
+## Technical Notes
 
-- ✅ src/components/ui/Input.js - Input component
-  - Controlled input with state
-  - Label and error message rendering
-  - Validation feedback
-  - Focus states
+### MUI Theme Customization
+- Primary: Blue palette for main actions
+- Secondary: Teal for accents
+- Error/Warning: Red for negative weights/penalties
+- Success: Green for positive weights
 
-- ✅ src/components/ui/Input.module.css - Input styles (CSS Modules)
-  - Input field styling
-  - Focus and error states
-  - Validation feedback styling
+### SQLite Schema Draft
+```sql
+CREATE TABLE competitions (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 
-- ✅ src/components/ui/Modal.js - Modal component
-  - Open/close state management
-  - Backdrop click handling
-  - Keyboard event handling (ESC to close)
-  - Animation effects
+CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  competition_id TEXT,
+  nickname TEXT NOT NULL,
+  joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (competition_id) REFERENCES competitions(id)
+);
 
-- ✅ src/components/ui/Modal.module.css - Modal styles (CSS Modules)
-  - Modal positioning and animation
-  - Backdrop styling
-  - Accessibility focus management
+CREATE TABLE stages (
+  id TEXT PRIMARY KEY,
+  competition_id TEXT,
+  name TEXT NOT NULL,
+  weight REAL NOT NULL, -- Can be negative
+  max_score INTEGER DEFAULT 10,
+  FOREIGN KEY (competition_id) REFERENCES competitions(id)
+);
 
-### Layout Components (Completed)
-- ✅ src/components/layout/Header.js - Header component
-  - Navigation menu structure
-  - Logo/marketing section
-  - User authentication display
-
-- ✅ src/components/layout/Header.module.css - Header styles (CSS Modules)
-  - Header layout and styling
-  - Navigation menu styling
-  - Responsive mobile menu
-
-- ✅ src/components/layout/Footer.js - Footer component
-  - Copyright notice
-  - External links
-  - Social media links placeholder
-
-- ✅ src/components/layout/Footer.module.css - Footer styles (CSS Modules)
-  - Footer layout and typography
-
-### Service Layer (Completed)
-- ✅ src/services/competitionService.js - Competition API service
-  - getCompetitions() - Fetch all competitions
-  - getCompetitionById(id) - Get specific competition
-  - createCompetition(data) - Create new competition
-  - joinCompetition(competitionId, nickname) - Join existing competition
-  - Error handling and retry logic
-  - Rate limiting considerations
-
-- ✅ src/services/competitionService.module.css - Competition service styles
-
-- ✅ src/services/voteService.js - Vote API service
-  - submitVote(voteData) - Submit new vote
-  - deleteVote(voteId) - Remove existing vote
-  - getUserVote(userId, competitionId) - Get user's votes
-  - calculateUserScores(competitionId) - Calculate all scores
-  - Rate limiting and duplicate prevention
-
-- ✅ src/services/voteService.module.css - Vote service styles
-
-- ✅ src/services/index.js - Service exports
-
-### Example Components (Completed)
-- ✅ src/components/StageCard.js - Stage voting display
-  - Stage metadata display
-  - Average score display
-  - Score input
-  - Vote submission
-
-- ✅ src/components/StageCard.module.css - Stage card styles (CSS Modules)
-  - Stage card layout
-  - Score display styling
-  - Vote interaction styling
-
-- ✅ App.jsx - Main app component with routing and layout
-  - Import components
-  - Create main layout structure
-  - Setup navigation routes
-
-### Test Files (Completed)
-- ✅ tests/setup.js - Test setup with jsdom and providers
-
-### Build Mode
-
-### Additional Setup (Not Started)
-  - ✅ Update package.json scripts
-    - Add `test` script: `vitest`
-    - Add `test:ui` script: `vitest --ui`
-    - Add `test:coverage` script: `vitest --coverage`
-    - Update README with testing instructions
-
-  - ✅ Create README.md with:
-  - Project overview
-  - Installation instructions
-  - Development steps (npm run dev)
-  - Running tests
-  - Project structure
-  - Contributing guidelines
-
-## Current State
-
-### Working Structure:
-```
-scoring-app2/
-├── public/
-├── src/
-│   ├── components/       # All UI and layout components complete ✅
-│   │   ├── ui/           # Button, Card, Input, Modal
-│   │   └── layout/       # Header, Footer
-│   ├── services/         # CompetitionService, VoteService complete ✅
-│   ├── types/            # All type definitions complete ✅
-│   ├── utils/            # All utility functions complete ✅
-│   ├── App.css           # Complete CSS Modules styles
-│   ├── App.jsx           # Main app with component structure
-│   ├── index.css         # Complete global styles
-│   └── main.jsx          # React entry point
-├── tests/                # Test setup file created ✅
-├── package.json          Updated with test scripts ✅
-├── vite.config.js         Vite configuration ✅
-├── vitest.config.js       Vitest configuration ✅
-├── TODO.md               Project tracking ✅
-├── AGENTS.md             Development guidelines ✅
-└── README.md             Needs project-specific documentation
+CREATE TABLE votes (
+  id TEXT PRIMARY KEY,
+  stage_id TEXT,
+  voter_id TEXT,
+  target_id TEXT,
+  score INTEGER,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (stage_id) REFERENCES stages(id),
+  FOREIGN KEY (voter_id) REFERENCES users(id),
+  FOREIGN KEY (target_id) REFERENCES users(id),
+  UNIQUE(stage_id, voter_id, target_id) -- One vote per voter per target per stage
+);
 ```
 
-## Next Steps Priority
+### Weight Slider Design
+- Min: -100, Max: 100, Step: 1
+- Default: 10 (positive)
+- Visual:
+  - Left side (negative): Red gradient
+  - Center (zero): Gray marker
+  - Right side (positive): Green gradient
+  - Current value badge shows "+10" or "-10"
 
-1. **High Priority** - Create Comprehensive Tests
-    - tests/components/*.test.js - Component tests
-    - tests/utils/*.test.js - Utility function tests
-
-2. **Medium Priority** - Documentation
-    - Update README.md with project overview
-    - Add component documentation
-    - Add usage examples
-
-## Completion Summary
-
-### Completed Tasks
-- ✅ Project scaffolding and infrastructure setup
-- ✅ Type definitions and interfaces
-- ✅ Utility functions (helpers, validation)
-- ✅ UI components (Button, Card, Input, Modal)
-- ✅ Layout components (Header, Footer)
-- ✅ Service layer (CompetitionService, VoteService)
-- ✅ Example component (StageCard)
-- ✅ App.jsx with routing and layout
-- ✅ Test configuration and setup
-- ✅ Package.json with test scripts
-
-### Remaining Tasks
-- ✅ Create comprehensive test files for components and utilities
-- ✅ Update README.md with project-specific documentation
-
-### Test Summary
-- ✅ tests/components/Button.test.jsx - 15 tests
-- ✅ tests/components/Card.test.jsx - 10 tests
-- ✅ tests/components/Input.test.jsx - 17 tests
-- ✅ tests/components/Modal.test.jsx - 16 tests
-- ✅ tests/components/Header.test.jsx - 15 tests
-- ✅ tests/components/Footer.test.jsx - 12 tests
-- ✅ tests/utils/helpers.test.js - 43 tests
-- ✅ tests/utils/validation.test.js - 55 tests
-- ✅ tests/services/competitionService.test.js - 16 tests
-- ✅ tests/services/voteService.test.js - 19 tests
-- **Total: 218 tests passing**
-
-## Notes
-
-- All imports follow the required order: React → libraries → local imports
-- CSS Modules are used for all component styling (e.g., `.className.module.css`)
-- JSDoc comments added to all components, functions, and types
-- Type definitions are properly exported
-- Utility functions are module-encapsulated with proper exports
-- Test configuration is ready for Vitest testing
-- Project is set up for development with hot module replacement
-
-## Build Mode
-
-The project is ready for implementation. Use `npm run dev` to start development server after completing remaining components.
