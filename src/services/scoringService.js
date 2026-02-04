@@ -1,25 +1,51 @@
 /**
  * Scoring Service
  * Handles all score calculations including stage scores, final scores, and leaderboard
+ * Supports negative weights for penalty stages
  */
 
-import { getCompetition } from './storageService';
+import * as apiClient from './apiClient';
 
 /**
- * Calculate the normalized stage weights (sum to 1.0)
+ * Get the weight type classification
+ * @param {number} weight - Stage weight
+ * @returns {string} 'penalty' | 'neutral' | 'bonus'
+ */
+export function getWeightType(weight) {
+    if (weight < 0) return 'penalty';
+    if (weight === 0) return 'neutral';
+    return 'bonus';
+}
+
+/**
+ * Format weight for display with sign
+ * @param {number} weight - Stage weight
+ * @returns {string} Formatted weight
+ */
+export function formatWeight(weight) {
+    if (weight > 0) return `+${weight}`;
+    return weight.toString();
+}
+
+/**
+ * Get color for weight type
+ * @param {number} weight - Stage weight
+ * @returns {string} Color for MUI ('error' | 'default' | 'success')
+ */
+export function getWeightColor(weight) {
+    if (weight < 0) return 'error';
+    if (weight === 0) return 'default';
+    return 'success';
+}
+
+/**
+ * Calculate the normalized stage weights (handles negative weights)
+ * Returns the raw weights since negative weights are intentional (penalties)
  * @param {Object[]} stages - Array of stage objects with weight property
- * @returns {Map<string, number>} Map of stageId to normalized weight
+ * @returns {Map<string, number>} Map of stageId to weight
  */
 function calculateNormalizedWeights(stages) {
-  const totalWeight = stages.reduce((sum, stage) => sum + (stage.weight || 0), 0);
-  
-  if (totalWeight === 0) {
-    // If no weights, distribute equally
-    const equalWeight = 1 / stages.length;
-    return new Map(stages.map(s => [s.id, equalWeight]));
-  }
-  
-  return new Map(stages.map(s => [s.id, (s.weight || 0) / totalWeight]));
+    return new Map(stages.map(s => [s.id, s.weight || 0]));
 }
 
 /**
@@ -29,8 +55,8 @@ function calculateNormalizedWeights(stages) {
  * @returns {number} Weight multiplier
  */
 function getVoterWeight(participants, voterId) {
-  const voter = participants.find(p => p.id === voterId);
-  return voter?.isGuest ? 0.5 : 1.0;
+    const voter = participants.find(p => p.id === voterId);
+    return voter?.isGuest ? 0.5 : 1.0;
 }
 
 /**
@@ -43,85 +69,91 @@ function getVoterWeight(participants, voterId) {
  * @returns {Object} { score: number|null, voteCount: number }
  */
 export function calculateStageScore(votes, participants, stageId, targetId) {
-  // Filter votes for this stage and target
-  const stageVotes = votes.filter(
-    v => v.stageId === stageId && v.targetId === targetId
-  );
-  
-  if (stageVotes.length === 0) {
-    return { score: null, voteCount: 0 };
-  }
-  
-  let weightedSum = 0;
-  let totalWeight = 0;
-  
-  for (const vote of stageVotes) {
-    const weight = getVoterWeight(participants, vote.voterId);
-    weightedSum += vote.score * weight;
-    totalWeight += weight;
-  }
-  
-  if (totalWeight === 0) {
-    return { score: null, voteCount: 0 };
-  }
-  
-  const score = weightedSum / totalWeight;
-  
-  return {
-    score: Math.round(score * 100) / 100, // Round to 2 decimal places
-    voteCount: stageVotes.length
-  };
+    // Filter votes for this stage and target
+    const stageVotes = votes.filter(
+        v => v.stageId === stageId && v.targetId === targetId
+    );
+    
+    if (stageVotes.length === 0) {
+        return { score: null, voteCount: 0 };
+    }
+    
+    let weightedSum = 0;
+    let totalWeight = 0;
+    
+    for (const vote of stageVotes) {
+        const weight = getVoterWeight(participants, vote.voterId);
+        weightedSum += vote.score * weight;
+        totalWeight += weight;
+    }
+    
+    if (totalWeight === 0) {
+        return { score: null, voteCount: 0 };
+    }
+    
+    const score = weightedSum / totalWeight;
+    
+    return {
+        score: Math.round(score * 100) / 100, // Round to 2 decimal places
+        voteCount: stageVotes.length
+    };
 }
 
 /**
  * Calculate final score for a participant across all stages
  * Formula: Σ(stage_score × stage_weight)
+ * Handles negative weights for penalty stages
  * @param {Object} competition - Competition object
  * @param {string} participantId - Participant ID
  * @returns {Object} { finalScore: number|null, stageScores: Map, totalVotes: number }
  */
 export function calculateFinalScore(competition, participantId) {
-  const { stages, votes, participants } = competition;
-  
-  if (!stages || stages.length === 0) {
-    return { finalScore: null, stageScores: new Map(), totalVotes: 0 };
-  }
-  
-  const normalizedWeights = calculateNormalizedWeights(stages);
-  const stageScores = new Map();
-  let finalScore = 0;
-  let hasAnyScore = false;
-  let totalVotes = 0;
-  
-  for (const stage of stages) {
-    const { score, voteCount } = calculateStageScore(
-      votes || [],
-      participants || [],
-      stage.id,
-      participantId
-    );
+    const { stages, votes, participants } = competition;
     
-    stageScores.set(stage.id, {
-      stageId: stage.id,
-      stageName: stage.name,
-      score,
-      voteCount,
-      weight: normalizedWeights.get(stage.id) || 0
-    });
-    
-    if (score !== null) {
-      finalScore += score * (normalizedWeights.get(stage.id) || 0);
-      hasAnyScore = true;
+    if (!stages || stages.length === 0) {
+        return { finalScore: null, stageScores: new Map(), totalVotes: 0 };
     }
     
-    totalVotes += voteCount;
-  }
-  
-  return {
-    finalScore: hasAnyScore ? Math.round(finalScore * 100) / 100 : null,
-    stageScores,
-    totalVotes
-  };
+    const weights = calculateNormalizedWeights(stages);
+    const stageScores = new Map();
+    let finalScore = 0;
+    let hasAnyScore = false;
+    let totalVotes = 0;
+    
+    for (const stage of stages) {
+        const { score, voteCount } = calculateStageScore(
+            votes || [],
+            participants || [],
+            stage.id,
+            participantId
+        );
+        
+        const weight = weights.get(stage.id) || 0;
+        const weightedScore = score !== null ? score * weight : 0;
+        
+        stageScores.set(stage.id, {
+            stageId: stage.id,
+            stageName: stage.name,
+            score,
+            voteCount,
+            weight,
+            weightedScore: Math.round(weightedScore * 100) / 100,
+            weightType: getWeightType(weight),
+        });
+        
+        if (score !== null) {
+            finalScore += weightedScore;
+            hasAnyScore = true;
+        }
+        
+        totalVotes += voteCount;
+    }
+    
+    return {
+        finalScore: hasAnyScore ? Math.round(finalScore * 100) / 100 : null,
+        stageScores,
+        totalVotes
+    };
 }
 
 /**
@@ -131,7 +163,7 @@ export function calculateFinalScore(competition, participantId) {
  * @returns {number} Total vote count
  */
 export function getParticipantVoteCount(votes, participantId) {
-  return votes.filter(v => v.targetId === participantId).length;
+    return votes.filter(v => v.targetId === participantId).length;
 }
 
 /**
@@ -141,73 +173,74 @@ export function getParticipantVoteCount(votes, participantId) {
  * @returns {Object[]} Array of ranked participant results
  */
 export function getLeaderboard(competition) {
-  const { participants, stages } = competition;
-  
-  if (!participants || participants.length === 0) {
-    return [];
-  }
-  
-  // Calculate scores for all participants
-  const results = participants.map(participant => {
-    const { finalScore, stageScores, totalVotes } = calculateFinalScore(
-      competition,
-      participant.id
-    );
+    const { participants, stages } = competition;
     
-    return {
-      participantId: participant.id,
-      nickname: participant.nickname,
-      isGuest: participant.isGuest,
-      finalScore,
-      totalVotes,
-      stageScores: Array.from(stageScores.values()),
-      joinedAt: participant.joinedAt
-    };
-  });
-  
-  // Sort by final score (desc), then vote count (desc), then nickname (asc)
-  results.sort((a, b) => {
-    // Handle null scores (place at bottom)
-    if (a.finalScore === null && b.finalScore === null) return 0;
-    if (a.finalScore === null) return 1;
-    if (b.finalScore === null) return -1;
-    
-    // Sort by score descending
-    if (b.finalScore !== a.finalScore) {
-      return b.finalScore - a.finalScore;
+    if (!participants || participants.length === 0) {
+        return [];
     }
     
-    // Tie-breaker 1: vote count (more votes wins)
-    if (b.totalVotes !== a.totalVotes) {
-      return b.totalVotes - a.totalVotes;
-    }
+    // Calculate scores for all participants
+    const results = participants.map(participant => {
+        const { finalScore, stageScores, totalVotes } = calculateFinalScore(
+            competition,
+            participant.id
+        );
+        
+        return {
+            participantId: participant.id,
+            nickname: participant.nickname,
+            isGuest: participant.isGuest,
+            finalScore,
+            totalVotes,
+            stageScores: Array.from(stageScores.values()),
+            joinedAt: participant.joinedAt,
+            hasVotes: totalVotes > 0,
+        };
+    });
     
-    // Tie-breaker 2: alphabetical by nickname
-    const nameA = a.nickname || '';
-    const nameB = b.nickname || '';
-    return nameA.localeCompare(nameB);
-  });
-  
-  // Add rank
-  return results.map((result, index) => ({
-    ...result,
-    rank: index + 1
-  }));
+    // Sort by final score (desc), then vote count (desc), then nickname (asc)
+    results.sort((a, b) => {
+        // Handle null scores (place at bottom)
+        if (a.finalScore === null && b.finalScore === null) return 0;
+        if (a.finalScore === null) return 1;
+        if (b.finalScore === null) return -1;
+        
+        // Sort by score descending
+        if (b.finalScore !== a.finalScore) {
+            return b.finalScore - a.finalScore;
+        }
+        
+        // Tie-breaker 1: vote count (more votes wins)
+        if (b.totalVotes !== a.totalVotes) {
+            return b.totalVotes - a.totalVotes;
+        }
+        
+        // Tie-breaker 2: alphabetical by nickname
+        const nameA = a.nickname || '';
+        const nameB = b.nickname || '';
+        return nameA.localeCompare(nameB);
+    });
+    
+    // Add rank
+    return results.map((result, index) => ({
+        ...result,
+        rank: index + 1
+    }));
 }
 
 /**
- * Get leaderboard for a specific competition by ID
+ * Get leaderboard for a specific competition by ID from API
  * @param {string} competitionId - Competition ID
- * @returns {Object[]|null} Leaderboard array or null if competition not found
+ * @returns {Promise<Object|null>} Leaderboard data or null if not found
  */
-export function getLeaderboardById(competitionId) {
-  const competition = getCompetition(competitionId);
-  
-  if (!competition) {
-    return null;
-  }
-  
-  return getLeaderboard(competition);
+export async function getLeaderboardFromApi(competitionId) {
+    try {
+        const data = await apiClient.get(`/scores/competition/${competitionId}`);
+        return data;
+    } catch (error) {
+        console.error('Error fetching leaderboard:', error);
+        return null;
+    }
 }
 
 /**
@@ -217,17 +250,17 @@ export function getLeaderboardById(competitionId) {
  * @returns {Object} Stage breakdown with scores
  */
 export function getParticipantStageBreakdown(competition, participantId) {
-  const { finalScore, stageScores, totalVotes } = calculateFinalScore(
-    competition,
-    participantId
-  );
-  
-  return {
-    participantId,
-    finalScore,
-    totalVotes,
-    stages: Array.from(stageScores.values())
-  };
+    const { finalScore, stageScores, totalVotes } = calculateFinalScore(
+        competition,
+        participantId
+    );
+    
+    return {
+        participantId,
+        finalScore,
+        totalVotes,
+        stages: Array.from(stageScores.values())
+    };
 }
 
 /**
@@ -237,7 +270,7 @@ export function getParticipantStageBreakdown(competition, participantId) {
  * @returns {boolean}
  */
 export function hasReceivedVotes(votes, participantId) {
-  return votes.some(v => v.targetId === participantId);
+    return votes.some(v => v.targetId === participantId);
 }
 
 /**
@@ -249,28 +282,31 @@ export function hasReceivedVotes(votes, participantId) {
  * @returns {Object} Progress statistics
  */
 export function getVotingProgress(votes, voterId, stages, participants) {
-  const votableParticipants = participants.filter(p => p.id !== voterId);
-  const totalPossibleVotes = stages.length * votableParticipants.length;
-  
-  const votesCast = votes.filter(v => v.voterId === voterId).length;
-  
-  return {
-    votesCast,
-    totalPossibleVotes,
-    percentage: totalPossibleVotes > 0 
-      ? Math.round((votesCast / totalPossibleVotes) * 100) 
-      : 0,
-    isComplete: votesCast >= totalPossibleVotes
-  };
+    const votableParticipants = participants.filter(p => p.id !== voterId);
+    const totalPossibleVotes = stages.length * votableParticipants.length;
+    
+    const votesCast = votes.filter(v => v.voterId === voterId).length;
+    
+    return {
+        votesCast,
+        totalPossibleVotes,
+        percentage: totalPossibleVotes > 0 
+            ? Math.round((votesCast / totalPossibleVotes) * 100) 
+            : 0,
+        isComplete: votesCast >= totalPossibleVotes
+    };
 }
 
 export default {
-  calculateStageScore,
-  calculateFinalScore,
-  getLeaderboard,
-  getLeaderboardById,
-  getParticipantStageBreakdown,
-  getParticipantVoteCount,
-  hasReceivedVotes,
-  getVotingProgress
+    getWeightType,
+    formatWeight,
+    getWeightColor,
+    calculateStageScore,
+    calculateFinalScore,
+    getLeaderboard,
+    getLeaderboardFromApi,
+    getParticipantStageBreakdown,
+    getParticipantVoteCount,
+    hasReceivedVotes,
+    getVotingProgress
 };

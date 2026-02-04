@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import PropTypes from 'prop-types';
-import './Modal.module.css';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 
 /**
  * Modal component with animation and accessibility support
+ * Uses MUI Dialog as the underlying component
  * @param {Object} props - Component props
  * @param {boolean} props.isOpen - Modal open state
  * @param {string} props.title - Modal title
@@ -11,11 +19,12 @@ import './Modal.module.css';
  * @param {Function} props.onClose - Close handler
  * @param {string} props.size - Modal size (default: 'medium')
  * @param {boolean} props.closeOnBackdropClick - Close on backdrop click (default: true)
- * @param {boolean} props.closeOnEscape - Close on ESC key (default: true)
  * @param {boolean} props.showCloseButton - Show close button (default: true)
  * @param {string} props.className - Additional CSS classes
  * @param {Function} props.beforeClose - Callback before closing
  * @param {boolean} props.fullscreen - Fullscreen modal (default: false)
+ * @param {React.ReactNode} props.actions - Footer actions/buttons
+ * @param {boolean} props.divider - Show divider between title and content
  */
 const Modal = ({
     isOpen = false,
@@ -24,105 +33,88 @@ const Modal = ({
     onClose = () => {},
     size = 'medium',
     closeOnBackdropClick = true,
-    closeOnEscape = true,
     showCloseButton = true,
     className = '',
     beforeClose = null,
-    fullscreen = false
+    fullscreen = false,
+    actions = null,
+    divider = false,
 }) => {
-    const [isAnimating, setIsAnimating] = useState(false);
+    const theme = useTheme();
+    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
-    useEffect(() => {
-        if (isOpen) {
-            setIsAnimating(true);
-            document.body.style.overflow = 'hidden';
-        } else {
-            setIsAnimating(false);
-            const timer = setTimeout(() => {
-                document.body.style.overflow = '';
-            }, 300);
-            return () => clearTimeout(timer);
-        }
-
-        return () => {
-            document.body.style.overflow = '';
-        };
-    }, [isOpen]);
-
-    const handleBackdropClick = (e) => {
-        if (closeOnBackdropClick && e.target === e.currentTarget) {
-            handleClose();
-        }
+    // Map size to MUI maxWidth
+    const sizeMap = {
+        small: 'xs',
+        medium: 'sm',
+        large: 'md',
+        xlarge: 'lg',
     };
 
-    const handleClose = () => {
+    const maxWidth = sizeMap[size] || 'sm';
+
+    const handleClose = (event, reason) => {
+        if (!closeOnBackdropClick && reason === 'backdropClick') {
+            return;
+        }
+
         if (beforeClose && !beforeClose()) {
             return;
         }
-        setIsAnimating(false);
+
         onClose();
     };
 
-    useEffect(() => {
-        if (isOpen && closeOnEscape) {
-            const handleKeyDown = (e) => {
-                if (e.key === 'Escape') {
-                    handleClose();
-                }
-            };
-            document.addEventListener('keydown', handleKeyDown);
-            return () => {
-                document.removeEventListener('keydown', handleKeyDown);
-            };
-        }
-    }, [isOpen, closeOnEscape]);
-
-    if (!isOpen) return null;
-
-    const modalClasses = `modal ${className}`.trim();
-    const animationClasses = isAnimating ? 'modal--visible' : 'modal--hidden';
-    const sizeClasses = `modal--${size}`;
-    const fullscreenClasses = fullscreen ? 'modal--fullscreen' : '';
-
     return (
-        <div 
-            className={`${modalClasses} ${animationClasses} ${sizeClasses} ${fullscreenClasses}`.trim()}
-            onClick={handleBackdropClick}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-title"
+        <Dialog
+            open={isOpen}
+            onClose={handleClose}
+            maxWidth={maxWidth}
+            fullWidth
+            fullScreen={fullscreen || fullScreen}
+            className={className}
+            aria-labelledby={title ? 'modal-title' : undefined}
+            PaperProps={{
+                sx: {
+                    borderRadius: fullscreen ? 0 : 2,
+                },
+            }}
         >
-            <div 
-                className="modal__backdrop"
-                role="presentation"
-                aria-hidden="true"
-            />
-            <div className="modal__content">
-                {showCloseButton && !fullscreen && (
-                    <button 
-                        className="modal__close"
-                        onClick={handleClose}
-                        aria-label="Close modal"
-                    >
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                    </button>
-                )}
-                {title && (
-                    <h2 
-                        id="modal-title"
-                        className="modal__title"
-                    >
-                        {title}
-                    </h2>
-                )}
-                <div className="modal__body">
-                    {children}
-                </div>
-            </div>
-        </div>
+            {title && (
+                <DialogTitle
+                    id="modal-title"
+                    sx={{
+                        pr: showCloseButton ? 6 : 3,
+                        display: 'flex',
+                        alignItems: 'center',
+                    }}
+                >
+                    {title}
+                    {showCloseButton && !fullscreen && (
+                        <IconButton
+                            aria-label="close"
+                            onClick={handleClose}
+                            sx={{
+                                position: 'absolute',
+                                right: 8,
+                                top: 8,
+                                color: (theme) => theme.palette.grey[500],
+                            }}
+                        >
+                            <CloseIcon />
+                        </IconButton>
+                    )}
+                </DialogTitle>
+            )}
+            <DialogContent dividers={divider}>
+                {children}
+            </DialogContent>
+            {actions && (
+                <DialogActions>
+                    {actions}
+                </DialogActions>
+            )}
+        </Dialog>
     );
 };
 
@@ -133,11 +125,12 @@ Modal.propTypes = {
     onClose: PropTypes.func.isRequired,
     size: PropTypes.oneOf(['small', 'medium', 'large', 'xlarge']),
     closeOnBackdropClick: PropTypes.bool,
-    closeOnEscape: PropTypes.bool,
     showCloseButton: PropTypes.bool,
     className: PropTypes.string,
     beforeClose: PropTypes.func,
-    fullscreen: PropTypes.bool
+    fullscreen: PropTypes.bool,
+    actions: PropTypes.node,
+    divider: PropTypes.bool,
 };
 
 export default Modal;

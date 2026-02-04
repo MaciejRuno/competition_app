@@ -1,16 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Alert from '@mui/material/Alert';
+import IconButton from '@mui/material/IconButton';
+import DeleteIcon from '@mui/icons-material/Delete';
+import Stack from '@mui/material/Stack';
+import Divider from '@mui/material/Divider';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
-import { generateId, saveCompetition } from '@/services/storageService';
-
-import styles from './HomePage.module.css';
+import WeightSlider from '@/components/ui/WeightSlider';
+import CompetitionService from '@/services/competitionService';
+import { generateId } from '@/services/storageService';
 
 /**
  * Home Page - Create Competition
  * Allows users to create a new competition with multiple weighted stages
+ * Supports negative weights for penalty stages
  */
 const HomePage = () => {
     const navigate = useNavigate();
@@ -18,8 +26,8 @@ const HomePage = () => {
     const [nickname, setNickname] = useState('');
     const [competitionName, setCompetitionName] = useState('');
     const [stages, setStages] = useState([
-        { id: generateId(), name: 'Presentation', weight: 50, order: 0 },
-        { id: generateId(), name: 'Creativity', weight: 50, order: 1 }
+        { id: generateId(), name: 'Presentation', weight: 50, maxScore: 10, order: 0 },
+        { id: generateId(), name: 'Creativity', weight: 50, maxScore: 10, order: 1 }
     ]);
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,9 +56,8 @@ const HomePage = () => {
     };
 
     const handleStageWeightChange = (stageId, value) => {
-        const numValue = parseFloat(value) || 0;
         setStages(prev => prev.map(s => 
-            s.id === stageId ? { ...s, weight: numValue } : s
+            s.id === stageId ? { ...s, weight: value } : s
         ));
     };
 
@@ -61,6 +68,7 @@ const HomePage = () => {
                 id: generateId(), 
                 name: '', 
                 weight: 10, 
+                maxScore: 10,
                 order: prev.length 
             }
         ]);
@@ -106,10 +114,8 @@ const HomePage = () => {
             if (invalidStage) {
                 newErrors.stages = 'All stages must have a name';
             }
-            const invalidWeight = stages.find(s => s.weight <= 0);
-            if (invalidWeight) {
-                newErrors.stages = 'All stages must have a positive weight';
-            }
+            // Note: Weight can now be negative (penalty) or positive (bonus)
+            // Weight of 0 means the stage has no impact on final score
         }
         
         setErrors(newErrors);
@@ -126,40 +132,32 @@ const HomePage = () => {
         setIsSubmitting(true);
         
         try {
-            // Create the creator as first participant
-            const creatorId = generateId();
-            const participant = {
-                id: creatorId,
-                nickname: nickname.trim(),
-                joinedAt: new Date(),
-                isGuest: false
-            };
+            // Create competition with stages
+            const stageConfigs = stages.map((s, idx) => ({
+                name: s.name.trim(),
+                weight: s.weight,
+                maxScore: s.maxScore || 10,
+                order: idx
+            }));
             
-            // Create competition
-            const competitionId = generateId();
-            const competition = {
-                id: competitionId,
+            const competition = await CompetitionService.createCompetition({
                 name: competitionName.trim(),
-                createdBy: creatorId,
-                createdAt: new Date(),
-                stages: stages.map((s, idx) => ({
-                    id: s.id,
-                    name: s.name.trim(),
-                    weight: s.weight,
-                    order: idx
-                })),
-                participants: [participant],
-                votes: []
-            };
+                description: '',
+                createdBy: nickname.trim(),
+                stages: stageConfigs
+            });
             
-            // Save to storage
-            saveCompetition(competition);
+            // Join as creator
+            const user = await CompetitionService.joinCompetition(
+                competition.id,
+                nickname.trim()
+            );
             
-            // Store creator info in session (for identification)
-            sessionStorage.setItem(`competition_${competitionId}_participant`, creatorId);
+            // Store user info in session
+            sessionStorage.setItem(`competition_${competition.id}_user`, JSON.stringify(user));
             
             // Redirect to competition page
-            navigate(`/c/${competitionId}`);
+            navigate(`/c/${competition.id}`);
         } catch (error) {
             console.error('Failed to create competition:', error);
             setErrors(prev => ({ 
@@ -172,125 +170,159 @@ const HomePage = () => {
     };
 
     return (
-        <div className={styles.homePage}>
-            <div className={styles.container}>
-                <header className={styles.header}>
-                    <h1 className={styles.title}>Create a Competition</h1>
-                    <p className={styles.subtitle}>
-                        Set up your scoring event with multiple weighted stages
-                    </p>
-                </header>
+        <Box sx={{ maxWidth: 800, mx: 'auto', py: 4 }}>
+            <Box sx={{ textAlign: 'center', mb: 4 }}>
+                <Typography variant="h3" component="h1" gutterBottom>
+                    Create a Competition
+                </Typography>
+                <Typography variant="body1" color="text.secondary">
+                    Set up your scoring event with multiple weighted stages
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+                    Use positive weights for bonus stages and negative weights for penalty stages
+                </Typography>
+            </Box>
 
-                <Card className={styles.formCard}>
-                    <form onSubmit={handleSubmit} className={styles.form}>
+            <Card>
+                <Box component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
+                    <Stack spacing={3}>
                         {/* Creator Nickname */}
-                        <div className={styles.formGroup}>
+                        <Box>
                             <Input
                                 name="nickname"
                                 label="Your Nickname"
                                 placeholder="Enter your nickname"
                                 value={nickname}
-                                defaultValue={nickname}
                                 onChange={handleNicknameChange}
                                 required
                                 showError={!!errors.nickname}
                                 errorMessage={errors.nickname}
-                                className={styles.input}
                             />
-                            <span className={styles.hint}>
+                            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
                                 You will be the first participant
-                            </span>
-                        </div>
+                            </Typography>
+                        </Box>
 
                         {/* Competition Name */}
-                        <div className={styles.formGroup}>
+                        <Box>
                             <Input
                                 name="competitionName"
                                 label="Competition Name"
                                 placeholder="Enter competition name"
                                 value={competitionName}
-                                defaultValue={competitionName}
                                 onChange={handleCompetitionNameChange}
                                 required
                                 showError={!!errors.competitionName}
                                 errorMessage={errors.competitionName}
-                                className={styles.input}
                             />
-                        </div>
+                        </Box>
+
+                        <Divider />
 
                         {/* Stage Configuration */}
-                        <div className={styles.formGroup}>
-                            <label className={styles.stagesLabel}>Stages</label>
-                            <p className={styles.stagesHint}>
-                                Configure stages with weights. Weights are automatically normalized.
-                            </p>
+                        <Box>
+                            <Typography variant="subtitle1" gutterBottom>
+                                Stages
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                                Configure stages with weights. Positive weights add points, negative weights subtract points.
+                            </Typography>
                             
-                            <div className={styles.stagesList}>
+                            <Stack spacing={3} sx={{ mt: 2 }}>
                                 {stages.map((stage, index) => (
-                                    <div key={stage.id} className={styles.stageRow}>
-                                        <div className={styles.stageNumber}>
-                                            {index + 1}
-                                        </div>
-                                        <input
-                                            type="text"
-                                            value={stage.name}
-                                            onChange={(e) => handleStageNameChange(stage.id, e.target.value)}
-                                            placeholder="Stage name"
-                                            className={styles.stageInput}
-                                        />
-                                        <input
-                                            type="number"
-                                            value={stage.weight}
-                                            onChange={(e) => handleStageWeightChange(stage.id, e.target.value)}
-                                            placeholder="Weight"
-                                            min="1"
-                                            step="1"
-                                            className={styles.weightInput}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => removeStage(stage.id)}
-                                            className={styles.removeButton}
-                                            aria-label="Remove stage"
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
+                                    <Box 
+                                        key={stage.id} 
+                                        sx={{ 
+                                            p: 2, 
+                                            bgcolor: 'background.default',
+                                            borderRadius: 2,
+                                            border: 1,
+                                            borderColor: 'divider',
+                                        }}
+                                    >
+                                        <Stack spacing={2}>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                <Typography 
+                                                    variant="caption" 
+                                                    sx={{ 
+                                                        minWidth: 24,
+                                                        height: 24,
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        bgcolor: 'primary.main',
+                                                        color: 'primary.contrastText',
+                                                        borderRadius: '50%',
+                                                        fontWeight: 600,
+                                                    }}
+                                                >
+                                                    {index + 1}
+                                                </Typography>
+                                                <Box sx={{ flex: 1 }}>
+                                                    <Input
+                                                        name={`stage-${stage.id}-name`}
+                                                        placeholder="Stage name"
+                                                        value={stage.name}
+                                                        onChange={(name, value) => handleStageNameChange(stage.id, value)}
+                                                        fullWidth
+                                                    />
+                                                </Box>
+                                                <IconButton
+                                                    onClick={() => removeStage(stage.id)}
+                                                    color="error"
+                                                    size="small"
+                                                    aria-label="Remove stage"
+                                                >
+                                                    <DeleteIcon />
+                                                </IconButton>
+                                            </Box>
+                                            
+                                            <WeightSlider
+                                                value={stage.weight}
+                                                onChange={(value) => handleStageWeightChange(stage.id, value)}
+                                                min={-100}
+                                                max={100}
+                                                step={1}
+                                            />
+                                        </Stack>
+                                    </Box>
                                 ))}
-                            </div>
+                            </Stack>
                             
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={addStage}
-                                className={styles.addStageButton}
+                                sx={{ mt: 2 }}
                             >
                                 + Add Stage
                             </Button>
                             
                             {errors.stages && (
-                                <p className={styles.error}>{errors.stages}</p>
+                                <Alert severity="error" sx={{ mt: 2 }}>
+                                    {errors.stages}
+                                </Alert>
                             )}
-                        </div>
+                        </Box>
 
                         {errors.submit && (
-                            <div className={styles.submitError}>
+                            <Alert severity="error">
                                 {errors.submit}
-                            </div>
+                            </Alert>
                         )}
 
                         <Button
                             type="submit"
                             variant="primary"
                             loading={isSubmitting}
-                            className={styles.createButton}
+                            size="large"
                         >
                             Create Competition
                         </Button>
-                    </form>
-                </Card>
-            </div>
-        </div>
+                    </Stack>
+                </Box>
+            </Card>
+        </Box>
     );
 };
 

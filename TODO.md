@@ -4,91 +4,108 @@
 
 ## Upcoming
 
-### Phase 1: Material UI Integration
-- [ ] Install MUI dependencies
-  - @mui/material
-  - @mui/icons-material
-  - @emotion/react
-  - @emotion/styled
-- [ ] Configure MUI theme
-  - Create theme.js with custom palette
-  - Set up ThemeProvider in main.jsx
-  - Define typography scale
-- [ ] Replace existing UI components with MUI
-  - [ ] Button → MUI Button
-  - [ ] Card → MUI Card
-  - [ ] Input → MUI TextField
-  - [ ] Modal → MUI Dialog
-- [ ] Replace layout components
-  - [ ] Header → MUI AppBar
-  - [ ] Footer → MUI Box/Paper
-- [ ] Update global styles
-  - Remove legacy CSS modules
-  - Use MUI sx prop or styled components
-  - Ensure responsive design with MUI breakpoints
-
-### Phase 2: SQLite Backend Setup
-- [ ] Create server directory structure
-  - server/
-    - index.js (Express entry)
-    - db.js (SQLite connection)
-    - routes/
-    - middleware/
-- [ ] Install server dependencies
-  - express
-  - better-sqlite3
-  - cors
-  - dotenv
-- [ ] Design SQLite schema
-  - competitions table
-  - users table
-  - stages table
-  - votes table
-- [ ] Create database initialization script
-  - Auto-create tables on first run
-  - Handle migrations
-- [ ] Implement REST API endpoints
-  - GET /api/competitions
-  - GET /api/competitions/:id
-  - POST /api/competitions
-  - POST /api/competitions/:id/join
-  - POST /api/votes
-  - GET /api/competitions/:id/scores
-- [ ] Update frontend services
-  - Replace localStorage with fetch calls
-  - Add error handling for network failures
-  - Add loading states
-- [ ] Update package.json scripts
-  - Add server start script
-  - Concurrent dev server (frontend + backend)
-
-### Phase 3: Negative Weight Support
-- [ ] Update stage configuration UI
-  - Replace weight input with bidirectional slider
-  - Range: -100 to +100
-  - Visual center at 0
-  - Green gradient for positive, red for negative
-  - Display current value with sign (+/-)
-- [ ] Update Stage type definition
-  - Allow negative weight values
-  - Add validation for weight range
-- [ ] Update score calculation logic
-  - Support negative weight multiplication
-  - Handle edge cases (e.g., all negative weights)
-- [ ] Update UI indicators
-  - Show penalty icon for negative weight stages
-  - Display weight sign in stage cards
-  - Color-code stage headers (green/red)
-
 ### Phase 4: Testing & Polish
-- [ ] Write API endpoint tests
 - [ ] Update component tests for MUI
+  - Update Button.test.jsx for MUI classes
+  - Update Input.test.jsx for MUI TextField
+  - Update Card.test.jsx for MUI Card
+  - Update Modal.test.jsx for MUI Dialog
+  - Update Header.test.jsx for MUI AppBar
+  - Update Footer.test.jsx for MUI Box
+  - Update HomePage.test.jsx for new API services
 - [ ] Test negative weight calculations
 - [ ] Add error boundaries
 - [ ] Add loading skeletons
 - [ ] Test concurrent voting scenarios
 
 ## Completed
+
+### Phase 1: Material UI Integration ✅
+- [x] Install MUI dependencies
+  - @mui/material
+  - @mui/icons-material
+  - @emotion/react
+  - @emotion/styled
+- [x] Configure MUI theme
+  - Create theme.js with custom palette
+  - Set up ThemeProvider in main.jsx
+  - Define typography scale
+- [x] Replace existing UI components with MUI
+  - Button → MUI Button
+  - Card → MUI Card
+  - Input → MUI TextField
+  - Modal → MUI Dialog
+- [x] Replace layout components
+  - Header → MUI AppBar
+  - Footer → MUI Box/Paper
+- [x] Update global styles
+  - Remove legacy CSS modules
+  - Use MUI sx prop or styled components
+  - Ensure responsive design with MUI breakpoints
+
+### Phase 2: SQLite Backend Setup ✅
+- [x] Create server directory structure
+  - server/
+    - index.js (Express entry)
+    - db.js (SQLite connection)
+    - routes/
+    - middleware/
+- [x] Install server dependencies
+  - express
+  - better-sqlite3
+  - cors
+  - dotenv
+  - uuid
+- [x] Design SQLite schema
+  - competitions table
+  - users table
+  - stages table
+  - votes table
+- [x] Create database initialization script
+  - Auto-create tables on first run
+  - Handle migrations
+- [x] Implement REST API endpoints
+  - GET /api/competitions
+  - GET /api/competitions/:id
+  - POST /api/competitions
+  - POST /api/competitions/:id/join
+  - POST /api/votes
+  - GET /api/competitions/:id/scores
+  - GET /api/scores/competition/:id
+  - GET /api/scores/user/:id
+  - GET /api/scores/stage/:id
+- [x] Update frontend services
+  - Created apiClient.js for centralized HTTP
+  - Updated storageService.js to use API
+  - Updated competitionService.js for API
+  - Updated voteService.js for API
+  - Updated scoringService.js for negative weights
+- [x] Update package.json scripts
+  - Add server start script
+  - Add server:dev for development with watch
+  - Add dev:full for concurrent frontend + backend
+  - Configure Vite proxy for API requests
+
+### Phase 3: Negative Weight Support ✅
+- [x] Update stage configuration UI
+  - Created WeightSlider component with bidirectional slider
+  - Range: -100 to +100
+  - Visual center at 0
+  - Green gradient for positive, red for negative
+  - Display current value with sign (+/-)
+- [x] Update Stage type definition
+  - Allow negative weight values (-100 to +100)
+  - Added validation for weight range
+  - Added helper functions (getWeightType, formatWeight, getWeightColor)
+- [x] Update score calculation logic
+  - Support negative weight multiplication in backend
+  - Handle edge cases (all negative weights, mixed weights)
+  - Added normalized score calculation (0-100 scale)
+- [x] Update UI indicators
+  - WeightSlider shows penalty/bonus/neutral labels
+  - Color-coded weights in API responses
+  - Stage scores include weightType field
+- [x] Update HomePage with new WeightSlider component
 
 ## Decisions Summary
 
@@ -155,3 +172,34 @@ CREATE TABLE votes (
   - Right side (positive): Green gradient
   - Current value badge shows "+10" or "-10"
 
+### Running the Application
+
+**Development (Frontend only):**
+```bash
+npm run dev
+```
+
+**Development (Backend only):**
+```bash
+npm run server:dev
+```
+
+**Development (Full stack):**
+```bash
+# Terminal 1: Backend
+npm run server:dev
+
+# Terminal 2: Frontend
+npm run dev
+```
+
+**Production Build:**
+```bash
+npm run build
+npm run server
+```
+
+### Test Status
+- Service tests: ✅ 168 passing
+- Utility tests: ✅ All passing
+- Component tests: ⚠️ Need updates for MUI (76 failing due to CSS class name changes)

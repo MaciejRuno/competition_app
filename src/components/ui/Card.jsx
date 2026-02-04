@@ -1,9 +1,31 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import './Card.module.css';
+import MuiCard from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CardHeader from '@mui/material/CardHeader';
+import CardActions from '@mui/material/CardActions';
+import CardMedia from '@mui/material/CardMedia';
+import Divider from '@mui/material/Divider';
+import { styled } from '@mui/material/styles';
+
+/**
+ * Styled Card component with hover effect support
+ */
+const StyledCard = styled(MuiCard, {
+    shouldForwardProp: (prop) => prop !== 'hoverable',
+})(({ theme, hoverable }) => ({
+    transition: 'box-shadow 0.3s ease, transform 0.2s ease',
+    ...(hoverable && {
+        '&:hover': {
+            boxShadow: theme.shadows[8],
+            transform: 'translateY(-2px)',
+        },
+    }),
+}));
 
 /**
  * Card component for displaying content in a styled container
+ * Uses MUI Card as the underlying component
  * @param {Object} props - Component props
  * @param {string} props.title - Card title
  * @param {React.ReactNode} props.children - Card content
@@ -11,6 +33,9 @@ import './Card.module.css';
  * @param {string} props.image - Optional image URL
  * @param {string} props.className - Additional CSS classes
  * @param {boolean} props.hoverable - Enable hover effect (default: true)
+ * @param {string} props.subheader - Card subheader text
+ * @param {Function} props.onClick - Click handler for the card
+ * @param {Object} props.sx - Additional MUI sx styles
  */
 const Card = ({
     title = '',
@@ -18,37 +43,49 @@ const Card = ({
     footer = null,
     image = null,
     className = '',
-    hoverable = true
+    hoverable = true,
+    subheader = '',
+    onClick = null,
+    sx = {},
 }) => {
-    const cardClasses = `card ${className}`.trim();
-    const hoverClass = hoverable ? 'card--hover' : '';
-
     return (
-        <div className={`${cardClasses} ${hoverClass}`}>
-            {title && (
-                <div className="card__header">
-                    <h2 className="card__title">{title}</h2>
-                </div>
-            )}
+        <StyledCard
+            className={className}
+            hoverable={hoverable}
+            onClick={onClick}
+            sx={{
+                cursor: onClick ? 'pointer' : 'default',
+                ...sx,
+            }}
+        >
             {image && (
-                <div className="card__image">
-                    <img 
-                        src={image} 
-                        alt={title}
-                        className="card__image--img"
-                        loading="lazy"
-                    />
-                </div>
+                <CardMedia
+                    component="img"
+                    height="140"
+                    image={image}
+                    alt={title}
+                    loading="lazy"
+                />
             )}
-            <div className="card__body">
+            {title && (
+                <CardHeader
+                    title={title}
+                    subheader={subheader}
+                    titleTypographyProps={{ variant: 'h6' }}
+                />
+            )}
+            <CardContent>
                 {children}
-            </div>
+            </CardContent>
             {footer && (
-                <div className="card__footer">
-                    {footer}
-                </div>
+                <>
+                    <Divider />
+                    <CardActions>
+                        {footer}
+                    </CardActions>
+                </>
             )}
-        </div>
+        </StyledCard>
     );
 };
 
@@ -58,7 +95,10 @@ Card.propTypes = {
     footer: PropTypes.node,
     image: PropTypes.string,
     className: PropTypes.string,
-    hoverable: PropTypes.bool
+    hoverable: PropTypes.bool,
+    subheader: PropTypes.string,
+    onClick: PropTypes.func,
+    sx: PropTypes.object,
 };
 
 export default Card;

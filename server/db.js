@@ -1,0 +1,105 @@
+import Database from 'better-sqlite3';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Database file path
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, '../data/scoring.db');
+
+/**
+ * Initialize SQLite database connection
+ * Creates tables if they don't exist
+ */
+export function initDatabase() {
+    const db = new Database(DB_PATH);
+    
+    // Enable foreign keys
+    db.pragma('journal_mode = WAL');
+    db.pragma('foreign_keys = ON');
+    
+    // Create tables
+    createTables(db);
+    
+    console.log('Database initialized at:', DB_PATH);
+    return db;
+}
+
+/**
+ * Create database tables
+ */
+function createTables(db) {
+    // Competitions table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS competitions (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT,
+            created_by TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+    
+    // Users table (participants in competitions)
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            competition_id TEXT NOT NULL,
+            nickname TEXT NOT NULL,
+            joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
+        )
+    `);
+    
+    // Stages table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS stages (
+            id TEXT PRIMARY KEY,
+            competition_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            weight REAL NOT NULL DEFAULT 1.0,
+            max_score INTEGER DEFAULT 10,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
+        )
+    `);
+    
+    // Votes table
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS votes (
+            id TEXT PRIMARY KEY,
+            stage_id TEXT NOT NULL,
+            voter_id TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (stage_id) REFERENCES stages(id) ON DELETE CASCADE,
+            FOREIGN KEY (voter_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE,
+            UNIQUE(stage_id, voter_id, target_id)
+        )
+    `);
+    
+    // Create indexes for better query performance
+    db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_users_competition ON users(competition_id);
+        CREATE INDEX IF NOT EXISTS idx_stages_competition ON stages(competition_id);
+        CREATE INDEX IF NOT EXISTS idx_votes_stage ON votes(stage_id);
+        CREATE INDEX IF NOT EXISTS idx_votes_voter ON votes(voter_id);
+        CREATE INDEX IF NOT EXISTS idx_votes_target ON votes(target_id);
+    `);
+}
+
+// Export singleton instance
+let dbInstance = null;
+
+export function getDatabase() {
+    if (!dbInstance) {
+        dbInstance = initDatabase();
+    }
+    return dbInstance;
+}
+
+export default getDatabase;

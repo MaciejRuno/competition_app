@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import './Input.module.css';
+import TextField from '@mui/material/TextField';
+import InputAdornment from '@mui/material/InputAdornment';
+import IconButton from '@mui/material/IconButton';
 
 /**
  * Input component with label, validation, and state management
+ * Uses MUI TextField as the underlying component
  * @param {Object} props - Component props
  * @param {string} props.name - Input name attribute
  * @param {string} props.defaultValue - Default input value
@@ -17,14 +20,19 @@ import './Input.module.css';
  * @param {Function} props.onChange - Change handler
  * @param {Function} props.onBlur - Blur handler
  * @param {Function} props.onFocus - Focus handler
- * @param {Function} props.onSubmit - Submit handler (for form inputs)
  * @param {string} props.className - Additional CSS classes
- * @param {string} props.icon - Left icon element
- * @param {string} props.iconRight - Right icon element
+ * @param {React.ReactNode} props.icon - Left icon element
+ * @param {React.ReactNode} props.iconRight - Right icon element
  * @param {number} props.min - Minimum value
  * @param {number} props.max - Maximum value
  * @param {string} props.pattern - Input pattern validation
  * @param {number} props.step - Input step attribute
+ * @param {boolean} props.fullWidth - Whether the input should take full width (default: true)
+ * @param {string} props.helperText - Helper text to display below input
+ * @param {string} props.value - Controlled input value
+ * @param {boolean} props.multiline - Enable multiline input (textarea)
+ * @param {number} props.rows - Number of rows for multiline input
+ * @param {number} props.maxRows - Maximum rows for multiline input
  */
 const Input = ({
     name = '',
@@ -39,34 +47,48 @@ const Input = ({
     onChange = null,
     onBlur = null,
     onFocus = null,
-    onSubmit = null,
     className = '',
     icon = null,
     iconRight = null,
     min = null,
     max = null,
     pattern = null,
-    step = null
+    step = null,
+    fullWidth = true,
+    helperText = '',
+    value: controlledValue,
+    multiline = false,
+    rows = 1,
+    maxRows = 4,
 }) => {
-    const [value, setValue] = useState(defaultValue);
+    const [internalValue, setInternalValue] = useState(defaultValue);
     const [isFocused, setIsFocused] = useState(false);
     const [isInvalid, setIsInvalid] = useState(false);
 
+    const isControlled = controlledValue !== undefined;
+    const value = isControlled ? controlledValue : internalValue;
+
     useEffect(() => {
-        setValue(defaultValue);
-    }, [defaultValue]);
+        if (!isControlled) {
+            setInternalValue(defaultValue);
+        }
+    }, [defaultValue, isControlled]);
 
     const handleChange = (e) => {
         const newValue = e.target.value;
-        setValue(newValue);
+        
+        if (!isControlled) {
+            setInternalValue(newValue);
+        }
 
         if (onChange) {
             onChange(e.target.name, newValue, e.target);
         }
 
         // Validate if show error is enabled
-        if (showError && pattern && new RegExp(pattern).test(newValue)) {
-            setIsInvalid(false);
+        if (showError && pattern) {
+            const patternRegex = new RegExp(pattern);
+            setIsInvalid(!patternRegex.test(newValue));
         }
     };
 
@@ -91,65 +113,55 @@ const Input = ({
         }
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        if (onSubmit) {
-            onSubmit();
-        }
-    };
+    const inputProps = {};
+    if (min !== null) inputProps.min = min;
+    if (max !== null) inputProps.max = max;
+    if (step !== null) inputProps.step = step;
+    if (pattern) inputProps.pattern = pattern;
 
-    const inputClasses = `input ${className}`.trim();
-    const isDisabled = disabled || false;
-    const isValid = !showError || !isInvalid;
-    const wrapperClasses = `input__wrapper input__wrapper--${isValid ? 'valid' : 'invalid'}`;
+    const displayError = showError && (isInvalid || errorMessage);
 
     return (
-        <div className={wrapperClasses}>
-            {label && (
-                <label 
-                    htmlFor={name} 
-                    className={`input__label ${required ? 'input__label--required' : ''}`}
-                >
-                    {label}
-                </label>
-            )}
-            <div className="input__container">
-                {icon && (
-                    <span className="input__icon input__icon--left" aria-hidden="true">
-                        {icon}
-                    </span>
-                )}
-                <input
-                    name={name}
-                    type={type}
-                    value={value}
-                    placeholder={placeholder}
-                    defaultValue={defaultValue}
-                    required={required}
-                    disabled={isDisabled}
-                    className="input__field"
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    onFocus={handleFocus}
-                    min={min}
-                    max={max}
-                    pattern={pattern}
-                    step={step}
-                    aria-invalid={showError && isInvalid ? 'true' : 'false'}
-                    aria-describedby={`${name}-error`}
-                />
-                {iconRight && (
-                    <span className="input__icon input__icon--right" aria-hidden="true">
-                        {iconRight}
-                    </span>
-                )}
-            </div>
-            {showError && errorMessage && (
-                <p className="input__error" id={`${name}-error`}>
-                    {errorMessage}
-                </p>
-            )}
-        </div>
+        <TextField
+            name={name}
+            type={type}
+            value={value}
+            placeholder={placeholder}
+            label={label}
+            required={required}
+            disabled={disabled}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            onFocus={handleFocus}
+            fullWidth={fullWidth}
+            error={displayError}
+            helperText={displayError ? errorMessage : helperText}
+            className={className}
+            multiline={multiline}
+            rows={multiline ? rows : undefined}
+            maxRows={multiline ? maxRows : undefined}
+            InputProps={{
+                ...inputProps,
+                startAdornment: icon ? (
+                    <InputAdornment position="start">
+                        {typeof icon === 'string' ? icon : icon}
+                    </InputAdornment>
+                ) : undefined,
+                endAdornment: iconRight ? (
+                    <InputAdornment position="end">
+                        {typeof iconRight === 'string' ? (
+                            iconRight
+                        ) : (
+                            <IconButton edge="end" size="small">
+                                {iconRight}
+                            </IconButton>
+                        )}
+                    </InputAdornment>
+                ) : undefined,
+            }}
+            variant="outlined"
+            size="medium"
+        />
     );
 };
 
@@ -166,14 +178,19 @@ Input.propTypes = {
     onChange: PropTypes.func,
     onBlur: PropTypes.func,
     onFocus: PropTypes.func,
-    onSubmit: PropTypes.func,
     className: PropTypes.string,
     icon: PropTypes.node,
     iconRight: PropTypes.node,
     min: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     max: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     pattern: PropTypes.string,
-    step: PropTypes.oneOfType([PropTypes.string, PropTypes.number])
+    step: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    fullWidth: PropTypes.bool,
+    helperText: PropTypes.string,
+    value: PropTypes.string,
+    multiline: PropTypes.bool,
+    rows: PropTypes.number,
+    maxRows: PropTypes.number,
 };
 
 export default Input;

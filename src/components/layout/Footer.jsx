@@ -1,9 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import './Footer.module.css';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Link from '@mui/material/Link';
+import Divider from '@mui/material/Divider';
+import Container from '@mui/material/Container';
+import Stack from '@mui/material/Stack';
 
 /**
  * Footer component for copyright and links
+ * Uses MUI Box and Paper components
  * @param {Object} props - Component props
  * @param {string} props.copyright - Copyright text
  * @param {Array} props.links - Footer links: [{ name, url, icon }]
@@ -19,56 +25,86 @@ const Footer = ({
     className = ''
 }) => {
     return (
-        <footer className={`footer ${className}`}>
-            {/* Main Footer Content */}
-            <div className="footer__content">
-                {/* Copyright Section */}
-                <div className="footer__copyright">
-                    <p>{copyright}</p>
-                </div>
+        <Box
+            component="footer"
+            className={className}
+            sx={{
+                py: 3,
+                mt: 'auto',
+                backgroundColor: 'background.paper',
+                borderTop: 1,
+                borderColor: 'divider',
+            }}
+        >
+            <Container maxWidth="lg">
+                <Stack spacing={2} alignItems="center">
+                    {/* Copyright Section */}
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        align="center"
+                    >
+                        {copyright}
+                    </Typography>
 
-                {/* Footer Links */}
-                <div className="footer__links">
-                    {links.map((link, index) => (
-                        <React.Fragment key={index}>
-                            <a
-                                href={link.url}
-                                className="footer__link"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                {link.icon && (
-                                    <span className="footer__link-icon" aria-hidden="true">
-                                        {link.icon}
-                                    </span>
-                                )}
-                                {link.name}
-                            </a>
-                            {index < links.length - 1 && (
-                                <span className="footer__separator">•</span>
-                            )}
-                        </React.Fragment>
-                    ))}
-                </div>
+                    {/* Footer Links */}
+                    {links.length > 0 && (
+                        <Stack
+                            direction="row"
+                            spacing={2}
+                            divider={<Divider orientation="vertical" flexItem />}
+                            alignItems="center"
+                        >
+                            {links.map((link, index) => (
+                                <Link
+                                    key={index}
+                                    href={link.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 0.5,
+                                        textDecoration: 'none',
+                                        '&:hover': {
+                                            textDecoration: 'underline',
+                                        },
+                                    }}
+                                >
+                                    {link.icon && (
+                                        <Box component="span" sx={{ display: 'flex' }}>
+                                            {link.icon}
+                                        </Box>
+                                    )}
+                                    {link.name}
+                                </Link>
+                            ))}
+                        </Stack>
+                    )}
 
-                {/* Social Media Links */}
-                {socialLinks && (
-                    <div className="footer__social">
-                        <div
+                    {/* Social Media Links */}
+                    {socialLinks && (
+                        <Box
                             dangerouslySetInnerHTML={{ __html: socialLinks }}
                             aria-label="Social media links"
                         />
-                    </div>
-                )}
+                    )}
 
-                {/* Additional Information */}
-                {additionalInfo && (
-                    <div className="footer__info">
-                        {additionalInfo}
-                    </div>
-                )}
-            </div>
-        </footer>
+                    {/* Additional Information */}
+                    {additionalInfo && (
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            align="center"
+                        >
+                            {additionalInfo}
+                        </Typography>
+                    )}
+                </Stack>
+            </Container>
+        </Box>
     );
 };
 
