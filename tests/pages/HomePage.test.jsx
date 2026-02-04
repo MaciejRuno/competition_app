@@ -66,7 +66,7 @@ describe('HomePage', () => {
         // Wait for the component to load
         await screen.findByText('Create a Competition');
         
-        expect(screen.getByLabelText(/Your Nickname/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Creator Nickname/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/Competition Name/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Create Competition/i })).toBeInTheDocument();
     });
@@ -96,7 +96,7 @@ describe('HomePage', () => {
 
         await screen.findAllByPlaceholderText(/Stage name/i);
         
-        const nicknameInput = screen.getByLabelText(/Your Nickname/i);
+        const nicknameInput = screen.getByLabelText(/Creator Nickname/i);
         const competitionInput = screen.getByLabelText(/Competition Name/i);
         const createButton = screen.getByRole('button', { name: /Create Competition/i });
 

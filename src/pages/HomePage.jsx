@@ -43,13 +43,17 @@ const HomePage = () => {
     // Competitions list state
     const [competitions, setCompetitions] = useState([]);
     const [isLoadingCompetitions, setIsLoadingCompetitions] = useState(true);
-    const [joinNickname, setJoinNickname] = useState('');
     const [joiningId, setJoiningId] = useState(null);
     const [joinErrors, setJoinErrors] = useState({});
 
-    // Fetch competitions on mount
+    // Fetch competitions on mount and load nickname from session
     useEffect(() => {
         fetchCompetitions();
+        // Load nickname from session storage
+        const storedNickname = sessionStorage.getItem('user_nickname');
+        if (storedNickname) {
+            setNickname(storedNickname);
+        }
     }, []);
 
     const fetchCompetitions = async () => {
@@ -64,12 +68,12 @@ const HomePage = () => {
         }
     };
 
-    const handleJoinCompetition = async (competitionId, nickname) => {
+    const handleJoinCompetition = async (competitionId) => {
         const trimmedNickname = nickname.trim();
         
         // Validate nickname
         if (!trimmedNickname) {
-            setJoinErrors({ [competitionId]: 'Nickname is required' });
+            setJoinErrors({ [competitionId]: 'Please enter your nickname above' });
             return;
         }
         if (trimmedNickname.length < 2) {
@@ -114,6 +118,12 @@ const HomePage = () => {
 
     const handleNicknameChange = (name, value) => {
         setNickname(value);
+        // Store nickname in session
+        if (value.trim()) {
+            sessionStorage.setItem('user_nickname', value.trim());
+        } else {
+            sessionStorage.removeItem('user_nickname');
+        }
         if (errors.nickname) {
             setErrors(prev => ({ ...prev, nickname: '' }));
         }
@@ -265,6 +275,20 @@ const HomePage = () => {
                     Browse existing competitions and join with your nickname
                 </Typography>
                 
+                {/* Global Nickname Input */}
+                <Paper sx={{ p: 3, mb: 3, bgcolor: 'background.default' }}>
+                    <Input
+                        name="nickname"
+                        label="Your Nickname"
+                        placeholder="Enter your nickname to join competitions"
+                        value={nickname}
+                        onChange={handleNicknameChange}
+                        fullWidth
+                        showError={!!errors.nickname}
+                        errorMessage={errors.nickname}
+                    />
+                </Paper>
+                
                 {isLoadingCompetitions ? (
                     <Typography color="text.secondary">Loading competitions...</Typography>
                 ) : competitions.length === 0 ? (
@@ -309,32 +333,21 @@ const HomePage = () => {
                                         </Box>
                                     </Box>
                                     
-                                    <Box sx={{ display: 'flex', gap: 1, mt: 2 }}>
-                                        <Input
-                                            name={`join-nickname-${competition.id}`}
-                                            placeholder="Your nickname"
-                                            value={joinNickname}
-                                            onChange={(name, value) => setJoinNickname(value)}
-                                            size="small"
-                                            fullWidth
-                                            showError={!!joinErrors[competition.id]}
-                                            errorMessage={joinErrors[competition.id]}
-                                            disabled={joiningId === competition.id}
-                                            onKeyPress={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    handleJoinCompetition(competition.id, joinNickname);
-                                                }
-                                            }}
-                                        />
+                                    <Box sx={{ mt: 2 }}>
+                                        {joinErrors[competition.id] && (
+                                            <Alert severity="error" sx={{ mb: 2 }}>
+                                                {joinErrors[competition.id]}
+                                            </Alert>
+                                        )}
                                         <Button
                                             variant="primary"
-                                            onClick={() => handleJoinCompetition(competition.id, joinNickname)}
+                                            onClick={() => handleJoinCompetition(competition.id)}
                                             loading={joiningId === competition.id}
-                                            disabled={!joinNickname.trim()}
-                                            sx={{ minWidth: 100 }}
+                                            disabled={!nickname.trim()}
+                                            fullWidth
                                             endIcon={<ArrowForwardIcon />}
                                         >
-                                            Join
+                                            Join Competition
                                         </Button>
                                     </Box>
                                 </Paper>
@@ -362,11 +375,11 @@ const HomePage = () => {
             <Card sx={{ maxWidth: 800, mx: 'auto' }}>
                 <Box component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
                     <Stack spacing={3}>
-                        {/* Creator Nickname */}
+                        {/* Creator Nickname - Shared with global nickname */}
                         <Box>
                             <Input
                                 name="nickname"
-                                label="Your Nickname"
+                                label="Creator Nickname"
                                 placeholder="Enter your nickname"
                                 value={nickname}
                                 onChange={handleNicknameChange}
