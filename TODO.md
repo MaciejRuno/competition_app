@@ -32,18 +32,18 @@
 - [x] Fixed creator tracking: `createdBy` now stores user ID (not nickname)
 
 ### 5. Testing
-- [x] All 244 tests passing
+- [x] All 272 tests passing
 - [x] Build compiles successfully
 
 ---
 
 ## Next Steps (Future Features)
 
-### Feature 2: Ranking Stage
-- [ ] Ranking stage config UI (points vs placement method)
-- [ ] Drag-to-rank or placement entry component
-- [ ] Ranking score calculation (placement or points method)
-- [ ] Ranking results display with medals (🥇🥈🥉)
+### Feature 2: Ranking Stage ✅
+- [x] Ranking stage config UI (points vs placement method)
+- [x] Drag-to-rank or placement entry component
+- [x] Ranking score calculation (placement or points method)
+- [x] Ranking results display with medals (🥇🥈🥉)
 
 ### Feature 3: Matchmaking Stage
 - [ ] Bracket generation algorithm (single/double elimination, round-robin)
@@ -56,6 +56,97 @@
 - [ ] Add stage type badges/icons in results page
 - [ ] Add tooltips explaining each stage type
 - [ ] Test edge cases (all stages creator-only, mixed stage types)
+
+---
+
+## Feature 2: Ranking Stage - Implementation Summary
+
+### What was implemented:
+
+1. **Stage Type Definitions** (`src/types/stage.js`)
+   - Added `RankingMethod` type: `'placement' | 'points'`
+   - Added `RankingConfig` type with method, expectedParticipantCount, and points
+   - Added helper functions: `getRankingMethodLabel()`, `getRankingMethodDescription()`, `calculateRankingScore()`, `getPlacementMedal()`, `getOrdinalSuffix()`
+
+2. **Ranking Stage Config UI** (`src/components/stages/RankingStageConfig.jsx`)
+   - Method selector (placement-based or points system)
+   - **Dynamic Placement Scoring**: 1st = 100, last = 0, steps = 100/(n-1)
+   - Expected participant count input for preview
+   - Custom points per placement for points method
+   - Live score preview showing calculated scores
+
+3. **Ranking Input Component** (`src/components/stages/RankingInput.jsx`)
+   - Drag-and-drop ranking interface
+   - Move up/down buttons for reordering
+   - Visual placement badges with medals (🥇🥈🥉)
+   - Read-only mode for non-creators
+
+4. **Scoring Service Updates** (`src/services/scoringService.js`)
+   - Updated `calculateStageScore()` to handle ranking stages
+   - **Dynamic scoring**: Scores adjust based on actual participant count
+   - Excludes guests from participant count calculation
+   - Supports both placement-based and points-based calculations
+   - Added placement field to stage score results
+
+5. **Database Updates** (`server/db.js`)
+   - Added `ranking_config` column to stages table
+   - Migration for existing databases
+
+6. **Backend API Updates** (`server/routes/competitions.js`)
+   - Store and retrieve ranking_config as JSON
+   - Proper serialization/deserialization
+
+7. **Results Page Updates** (`src/pages/ResultsPage.jsx`)
+   - Show stage type icons in stage list
+   - Display placement medals (🥇🥈🥉) for ranking stages in breakdown
+   - Show placement notation (#1, #2, etc.) for individual ranking votes
+
+### Dynamic Placement Scoring
+
+The placement-based mode now uses **dynamic scoring**:
+- **1st place** = 100 points
+- **Last place** = 0 points  
+- **Step size** = 100 / (participantCount - 1)
+
+**Example with 5 participants:**
+- 1st: 100, 2nd: 75, 3rd: 50, 4th: 25, 5th: 0 (step = 25)
+
+**Example with 3 participants:**
+- 1st: 100, 2nd: 50, 3rd: 0 (step = 50)
+
+**Key Features:**
+- ✅ Scores are calculated **dynamically** based on actual participant count
+- ✅ **Guests are excluded** from the participant count
+- ✅ Scores **adjust automatically** when new participants join
+- ✅ You can set an **expected participant count** during creation for preview purposes
+
+### Usage Guide for Ranking Stages
+
+#### Creating a Competition with Ranking Stages
+
+1. Go to home page and create a competition
+2. For a stage, select **Type**: "🏁 Ranking / Race"
+3. Configure the ranking method:
+   - **Placement-Based (Dynamic)**: Scores calculated automatically based on participant count
+     - Set **Expected Number of Participants** for the preview
+     - 1st place = 100, Last place = 0, with even steps between
+   - **Points System**: Assign custom points for each placement
+     - Add points for 1st, 2nd, 3rd, etc.
+4. The score preview shows calculated scores based on expected participant count
+
+#### Entering Rankings
+
+1. On the competition page, ranking stages appear as separate sections
+2. Drag participants to reorder them, or use the ↑ ↓ buttons
+3. 1st place gets the highest score
+4. Rankings are auto-saved with debounce
+
+#### Viewing Results
+
+1. On the results page, ranking stages show with 🏁 icon
+2. Stage breakdown shows placement with medal (🥇🥈🥉)
+3. Individual votes show placement number (#1, #2, etc.)
+4. **Scores automatically adjust** when participants join or leave
 
 ---
 

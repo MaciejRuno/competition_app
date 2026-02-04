@@ -1,10 +1,11 @@
 /**
  * Scoring Service
  * Handles all score calculations including stage scores, final scores, and leaderboard
- * Supports negative weights for penalty stages
+ * Supports negative weights for penalty stages and ranking stages
  */
 
 import * as apiClient from './apiClient';
+import { calculateRankingScore } from '@/types/stage';
 
 /**
  * Get the weight type classification
@@ -69,22 +70,69 @@ function getVoterWeight(participants, voterId) {
 /**
  * Calculate stage score for a target participant
  * Formula: weighted_sum_of_votes / total_vote_weight
+ * For ranking stages, converts placement to score using rankingConfig
  * @param {Object[]} votes - Array of all votes
  * @param {Object[]} participants - Array of all participants
  * @param {string} stageId - Stage ID
  * @param {string} targetId - Target participant ID
- * @returns {Object} { score: number|null, voteCount: number }
+ * @param {Object} stage - Stage object (for ranking config)
+ * @returns {Object} { score: number|null, voteCount: number, placement: number|null }
  */
-export function calculateStageScore(votes, participants, stageId, targetId) {
+export function calculateStageScore(votes, participants, stageId, targetId, stage = null) {
     // Filter votes for this stage and target
     const stageVotes = votes.filter(
         v => v.stageId === stageId && v.targetId === targetId
     );
     
     if (stageVotes.length === 0) {
-        return { score: null, voteCount: 0 };
+        return { score: null, voteCount: 0, placement: null };
     }
     
+    // Handle ranking stages
+    if (stage && stage.type === 'ranking') {
+        // For ranking stages, votes store placement positions (1, 2, 3, ...)
+        // We average the placements, then convert to a score
+        let weightedPlacementSum = 0;
+        let totalWeight = 0;
+        
+        for (const vote of stageVotes) {
+            const weight = getVoterWeight(participants, vote.voterId);
+            weightedPlacementSum += vote.score * weight;
+            totalWeight += weight;
+        }
+        
+        if (totalWeight === 0) {
+            return { score: null, voteCount: 0, placement: null };
+        }
+        
+        // Average placement (lower is better)
+        const avgPlacement = weightedPlacementSum / totalWeight;
+        
+        // Convert placement to score using ranking config
+        // Count eligible participants (non-guest participants who can be ranked)
+        const eligibleParticipants = participants.filter(p => 
+            !p.isGuest && p.isParticipant !== false
+        );
+        const participantCount = eligibleParticipants.length;
+        
+        const rankingConfig = stage.rankingConfig || {};
+        const score = calculateRankingScore(
+            Math.round(avgPlacement),
+            rankingConfig.method || 'placement',
+            {
+                ...rankingConfig,
+                participantCount
+            }
+        );
+        
+        return {
+            score: Math.round(score * 100) / 100,
+            voteCount: stageVotes.length,
+            placement: Math.round(avgPlacement * 100) / 100
+        };
+    }
+    
+    // Normal stages - calculate weighted average of scores (0-100)
     let weightedSum = 0;
     let totalWeight = 0;
     
@@ -95,21 +143,22 @@ export function calculateStageScore(votes, participants, stageId, targetId) {
     }
     
     if (totalWeight === 0) {
-        return { score: null, voteCount: 0 };
+        return { score: null, voteCount: 0, placement: null };
     }
     
     const score = weightedSum / totalWeight;
     
     return {
         score: Math.round(score * 100) / 100, // Round to 2 decimal places
-        voteCount: stageVotes.length
+        voteCount: stageVotes.length,
+        placement: null
     };
 }
 
 /**
  * Calculate final score for a participant across all stages
  * Formula: Σ(stage_score × stage_weight)
- * Handles negative weights for penalty stages
+ * Handles negative weights for penalty stages and ranking stages
  * @param {Object} competition - Competition object
  * @param {string} participantId - Participant ID
  * @returns {Object} { finalScore: number|null, stageScores: Map, totalVotes: number }
@@ -128,11 +177,12 @@ export function calculateFinalScore(competition, participantId) {
     let totalVotes = 0;
     
     for (const stage of stages) {
-        const { score, voteCount } = calculateStageScore(
+        const { score, voteCount, placement } = calculateStageScore(
             votes || [],
             participants || [],
             stage.id,
-            participantId
+            participantId,
+            stage
         );
         
         const weight = weights.get(stage.id) || 0;
@@ -146,6 +196,8 @@ export function calculateFinalScore(competition, participantId) {
             weight,
             weightedScore: Math.round(weightedScore * 100) / 100,
             weightType: getWeightType(weight),
+            stageType: stage.type || 'normal',
+            placement,
         });
         
         if (score !== null) {

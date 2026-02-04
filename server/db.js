@@ -65,6 +65,7 @@ function createTables(db) {
             max_score INTEGER DEFAULT 10,
             type TEXT DEFAULT 'normal',
             allow_participant_scoring INTEGER DEFAULT 1,
+            ranking_config TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
         )
@@ -119,6 +120,13 @@ function createTables(db) {
     // Migration: Add allow_participant_scoring column to stages table
     try {
         db.exec(`ALTER TABLE stages ADD COLUMN allow_participant_scoring INTEGER DEFAULT 1`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Migration: Add ranking_config column to stages table
+    try {
+        db.exec(`ALTER TABLE stages ADD COLUMN ranking_config TEXT`);
     } catch {
         // Column already exists, ignore error
     }

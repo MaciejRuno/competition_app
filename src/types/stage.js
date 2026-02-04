@@ -12,6 +12,14 @@
  */
 
 /**
+ * @typedef {'placement' | 'points'} RankingMethod
+ * 
+ * Ranking method enum:
+ * - placement: Score based on placement (1st = 100, 2nd = 90, etc.)
+ * - points: Score based on configurable points per placement
+ */
+
+/**
  * Default stage type
  * @type {StageType}
  */
@@ -28,6 +36,32 @@ export const DEFAULT_ALLOW_PARTICIPANT_SCORING = {
 };
 
 /**
+ * Default ranking method
+ * @type {RankingMethod}
+ */
+export const DEFAULT_RANKING_METHOD = 'placement';
+
+/**
+ * Default placement points for ranking method (F1-style: 25-18-15-12-10-8-6-4-2-1)
+ * @type {number[]}
+ */
+export const DEFAULT_PLACEMENT_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+
+/**
+ * Default score decrement for placement method
+ * @type {number}
+ */
+export const DEFAULT_PLACEMENT_DECREMENT = 10;
+
+/**
+ * @typedef {Object} RankingConfig
+ * @property {RankingMethod} method - Ranking calculation method
+ * @property {number} [maxScore=100] - Maximum score for placement method
+ * @property {number} [decrement=10] - Score decrement per placement
+ * @property {number[]} [points=[]] - Points array for points method
+ */
+
+/**
  * @typedef {Object} StageConfig
  * @property {string} id
  * @property {string} name
@@ -40,6 +74,7 @@ export const DEFAULT_ALLOW_PARTICIPANT_SCORING = {
  * @property {boolean} [isOpen]
  * @property {StageType} [type] - Stage type determines the scoring mechanism
  * @property {boolean} [allowParticipantScoring] - If false, only creator can edit scores
+ * @property {RankingConfig} [rankingConfig] - Configuration for ranking stages
  */
 
 /**
@@ -147,5 +182,116 @@ export function getStageTypeDescription(type) {
             return '1v1 tournament bracket with head-to-head matches';
         default:
             return '';
+    }
+}
+
+/**
+ * Get the label for a ranking method
+ * @param {RankingMethod} method - Ranking method
+ * @returns {string} Human-readable label
+ */
+export function getRankingMethodLabel(method) {
+    switch (method) {
+        case 'placement':
+            return 'Placement-Based (Auto)';
+        case 'points':
+            return 'Points System';
+        default:
+            return 'Unknown';
+    }
+}
+
+/**
+ * Get description for a ranking method
+ * @param {RankingMethod} method - Ranking method
+ * @returns {string} Description
+ */
+export function getRankingMethodDescription(method) {
+    switch (method) {
+        case 'placement':
+            return 'Scores calculated automatically from placement (1st=100, 2nd=90, etc.)';
+        case 'points':
+            return 'Assign custom points for each placement position';
+        default:
+            return '';
+    }
+}
+
+/**
+ * Calculate ranking score based on placement and method
+ * @param {number} placement - Placement position (1-based)
+ * @param {RankingMethod} method - Ranking method
+ * @param {Object} config - Ranking configuration
+ * @param {number} [config.maxScore=100] - Maximum score for placement method
+ * @param {number} [config.decrement=10] - Score decrement per placement
+ * @param {number[]} [config.points=[]] - Points array for points method
+ * @param {number} [config.participantCount=0] - Number of participants (for dynamic scoring)
+ * @returns {number} Calculated score
+ */
+export function calculateRankingScore(placement, method, config = {}) {
+    if (placement < 1) return 0;
+    
+    if (method === 'points') {
+        const points = config.points || DEFAULT_PLACEMENT_POINTS;
+        return points[placement - 1] || 0;
+    }
+    
+    // placement method - dynamic scoring based on participant count
+    // 1st place = 100, last place = 0, steps = 100 / (participantCount - 1)
+    const participantCount = config.participantCount || 1;
+    
+    if (participantCount <= 1) {
+        return 100; // Only one participant gets full score
+    }
+    
+    // Calculate step size: 100 / (n - 1)
+    // For 5 participants: step = 100 / 4 = 25
+    // 1st: 100, 2nd: 75, 3rd: 50, 4th: 25, 5th: 0
+    const stepSize = 100 / (participantCount - 1);
+    const score = 100 - (placement - 1) * stepSize;
+    
+    return Math.max(0, Math.min(100, Math.round(score * 100) / 100));
+}
+
+/**
+ * Get medal emoji for placement
+ * @param {number} placement - Placement position (1-based)
+ * @returns {string} Medal emoji or placement number
+ */
+export function getPlacementMedal(placement) {
+    switch (placement) {
+        case 1:
+            return '🥇';
+        case 2:
+            return '🥈';
+        case 3:
+            return '🥉';
+        default:
+            return `${placement}`;
+    }
+}
+
+/**
+ * Get ordinal suffix for placement
+ * @param {number} placement - Placement position (1-based)
+ * @returns {string} Ordinal string (1st, 2nd, 3rd, etc.)
+ */
+export function getOrdinalSuffix(placement) {
+    const lastDigit = placement % 10;
+    const lastTwoDigits = placement % 100;
+    
+    if (lastTwoDigits >= 11 && lastTwoDigits <= 13) {
+        return `${placement}th`;
+    }
+    
+    switch (lastDigit) {
+        case 1:
+            return `${placement}st`;
+        case 2:
+            return `${placement}nd`;
+        case 3:
+            return `${placement}rd`;
+        default:
+            return `${placement}th`;
     }
 }

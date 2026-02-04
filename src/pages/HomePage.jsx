@@ -25,8 +25,11 @@ import {
     getStageTypeLabel, 
     getStageTypeIcon, 
     getStageTypeDescription,
-    DEFAULT_ALLOW_PARTICIPANT_SCORING 
+    DEFAULT_ALLOW_PARTICIPANT_SCORING,
+    DEFAULT_RANKING_METHOD,
+    DEFAULT_PLACEMENT_DECREMENT
 } from '@/types/stage';
+import RankingStageConfig from '@/components/stages/RankingStageConfig';
 
 /**
  * Home Page - Create Competition and Browse Joinable Competitions
@@ -59,6 +62,13 @@ const HomePage = () => {
             allowParticipantScoring: true 
         }
     ]);
+
+    // Default ranking configuration
+    const getDefaultRankingConfig = () => ({
+        method: DEFAULT_RANKING_METHOD,
+        expectedParticipantCount: 5, // Default expected participants for preview
+        points: []
+    });
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     
@@ -191,18 +201,33 @@ const HomePage = () => {
                 maxScore: 100,
                 order: prev.length,
                 type: 'normal',
-                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING.normal
+                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING.normal,
+                rankingConfig: null
             }
         ]);
     };
 
     const handleStageTypeChange = (stageId, type) => {
-        setStages(prev => prev.map(s => 
-            s.id === stageId ? { 
-                ...s, 
+        setStages(prev => prev.map(s => {
+            if (s.id !== stageId) return s;
+            
+            const updates = { 
                 type, 
-                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING[type] 
-            } : s
+                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING[type]
+            };
+            
+            // Add default ranking config when switching to ranking type
+            if (type === 'ranking' && !s.rankingConfig) {
+                updates.rankingConfig = getDefaultRankingConfig();
+            }
+            
+            return { ...s, ...updates };
+        }));
+    };
+
+    const handleRankingConfigChange = (stageId, rankingConfig) => {
+        setStages(prev => prev.map(s => 
+            s.id === stageId ? { ...s, rankingConfig } : s
         ));
     };
 
@@ -277,7 +302,8 @@ const HomePage = () => {
                 maxScore: 100,
                 order: idx,
                 type: s.type,
-                allowParticipantScoring: s.allowParticipantScoring
+                allowParticipantScoring: s.allowParticipantScoring,
+                rankingConfig: s.rankingConfig
             }));
             
             const competition = await CompetitionService.createCompetition({
@@ -612,6 +638,14 @@ const HomePage = () => {
                                             <Typography variant="caption" color="text.secondary">
                                                 {getStageTypeDescription(stage.type)}
                                             </Typography>
+
+                                            {/* Ranking Stage Configuration */}
+                                            {stage.type === 'ranking' && (
+                                                <RankingStageConfig
+                                                    config={stage.rankingConfig || getDefaultRankingConfig()}
+                                                    onChange={(config) => handleRankingConfigChange(stage.id, config)}
+                                                />
+                                            )}
                                             
                                             {/* Participant Scoring Toggle */}
                                             <Box 

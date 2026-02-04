@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import CompetitionService from '@/services/competitionService';
 import { getLeaderboardFromApi } from '@/services/scoringService';
+import { getPlacementMedal, getStageTypeIcon, calculateRankingScore } from '@/types/stage';
 
 import styles from './ResultsPage.module.css';
 
@@ -42,26 +43,59 @@ const ResultsPage = () => {
             
             // Transform scores data to leaderboard format (exclude guests)
             if (scoresData && scoresData.userScores) {
+                // Get participant count for ranking calculations (exclude guests)
+                const eligibleParticipants = (competitionData.users || [])
+                    .filter(u => !u.isGuest && u.isParticipant !== false);
+                const participantCount = eligibleParticipants.length;
+                
                 const board = scoresData.userScores
                     .filter(userScore => !userScore.isGuest && userScore.isParticipant !== false)
                     .map((userScore, index) => ({
-                    participantId: userScore.userId,
-                    nickname: userScore.nickname,
-                    isGuest: false, // API doesn't track guest status for results
-                    finalScore: userScore.hasVotes ? userScore.finalScore : null,
-                    totalVotes: userScore.stageScores.reduce((sum, s) => sum + s.votesCount, 0),
-                    stageScores: userScore.stageScores.map(s => ({
-                        stageId: s.stageId,
-                        stageName: s.stageName,
-                        score: s.votesCount > 0 ? s.averageScore : null,
-                        voteCount: s.votesCount,
-                        weight: s.weight,
-                        weightedScore: s.weightedScore,
-                        votes: s.votes || [] // Individual votes
-                    })),
-                    rank: index + 1,
-                    hasVotes: userScore.hasVotes
-                }));
+                        participantId: userScore.userId,
+                        nickname: userScore.nickname,
+                        isGuest: false, // API doesn't track guest status for results
+                        finalScore: userScore.hasVotes ? userScore.finalScore : null,
+                        totalVotes: userScore.stageScores.reduce((sum, s) => sum + s.votesCount, 0),
+                        stageScores: userScore.stageScores.map(s => {
+                            // Find the stage to check if it's a ranking stage
+                            const stage = (competitionData.stages || []).find(st => st.id === s.stageId);
+                            const isRankingStage = stage?.type === 'ranking';
+                            
+                            let score = s.votesCount > 0 ? s.averageScore : null;
+                            
+                            // For ranking stages, recalculate score if API returned raw placement
+                            if (isRankingStage && score !== null && s.placement) {
+                                const rankingConfig = stage.rankingConfig || {};
+                                const calculatedScore = calculateRankingScore(
+                                    Math.round(s.placement),
+                                    rankingConfig.method || 'placement',
+                                    {
+                                        ...rankingConfig,
+                                        participantCount
+                                    }
+                                );
+                                
+                                // Use calculated score if API returned wrong value (placement instead of score)
+                                // This handles cases where the server doesn't properly calculate ranking scores
+                                if (Math.abs(score - s.placement) < 0.01) {
+                                    score = calculatedScore;
+                                }
+                            }
+                            
+                            return {
+                                stageId: s.stageId,
+                                stageName: s.stageName,
+                                score: score,
+                                voteCount: s.votesCount,
+                                weight: s.weight,
+                                weightedScore: s.weightedScore,
+                                votes: s.votes || [], // Individual votes
+                                placement: s.placement
+                            };
+                        }),
+                        rank: index + 1,
+                        hasVotes: userScore.hasVotes
+                    }));
                 setLeaderboard(board);
             } else {
                 setLeaderboard([]);
@@ -248,22 +282,37 @@ const ResultsPage = () => {
                                             <span>Score</span>
                                             <span>Votes</span>
                                         </div>
-                                        {entry.stageScores.map((stageScore) => (
+                                        {entry.stageScores.map((stageScore) => {
+                                            const stage = competition.stages.find(s => s.id === stageScore.stageId);
+                                            const isRankingStage = stage?.type === 'ranking';
+                                            
+                                            return (
                                             <React.Fragment key={stageScore.stageId}>
                                                 <div className={styles.breakdownRow}>
                                                     <span className={styles.breakdownStage}>
+                                                        <span className={styles.stageTypeIcon}>
+                                                            {getStageTypeIcon(stage?.type || 'normal')}
+                                                        </span>
                                                         {stageScore.stageName}
                                                     </span>
                                                     <span className={styles.breakdownWeight}>
-                                                        {getNormalizedWeight(
-                                                            competition.stages.find(s => s.id === stageScore.stageId)
-                                                        )}%
+                                                        {getNormalizedWeight(stage)}%
                                                     </span>
                                                     <span className={styles.breakdownScore}>
-                                                        {stageScore.score !== null 
-                                                            ? stageScore.score.toFixed(2) 
-                                                            : '—'
-                                                        }
+                                                        {isRankingStage && stageScore.placement ? (
+                                                            <span className={styles.placementBadge}>
+                                                                {getPlacementMedal(Math.round(stageScore.placement))}
+                                                                {' '}
+                                                                {stageScore.score !== null 
+                                                                    ? stageScore.score.toFixed(2) 
+                                                                    : '—'
+                                                                }
+                                                            </span>
+                                                        ) : (
+                                                            stageScore.score !== null 
+                                                                ? stageScore.score.toFixed(2) 
+                                                                : '—'
+                                                        )}
                                                     </span>
                                                     <span className={styles.breakdownVotes}>
                                                         {stageScore.voteCount}
@@ -278,14 +327,18 @@ const ResultsPage = () => {
                                                                     {vote.voterNickname}
                                                                 </span>
                                                                 <span className={styles.voteDetailScore}>
-                                                                    {vote.score}
+                                                                    {isRankingStage 
+                                                                        ? `#${vote.score}` 
+                                                                        : vote.score
+                                                                    }
                                                                 </span>
                                                             </div>
                                                         ))}
                                                     </div>
                                                 )}
                                             </React.Fragment>
-                                        ))}
+                                            );
+                                        })}
                                         <div className={styles.breakdownFormula}>
                                             Final Score = Σ(Stage Score × Stage Weight)
                                         </div>
@@ -321,7 +374,12 @@ const ResultsPage = () => {
                     <div className={styles.stagesList}>
                         {competition.stages.map(stage => (
                             <div key={stage.id} className={styles.stageItem}>
-                                <span className={styles.stageName}>{stage.name}</span>
+                                <span className={styles.stageName}>
+                                    <span className={styles.stageTypeIcon}>
+                                        {getStageTypeIcon(stage?.type || 'normal')}
+                                    </span>
+                                    {stage.name}
+                                </span>
                                 <span className={styles.stageWeight}>
                                     Weight: {getNormalizedWeight(stage)}%
                                 </span>

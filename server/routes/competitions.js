@@ -59,7 +59,7 @@ router.get('/:id', (req, res) => {
             isParticipant: u.is_guest !== 1
         }));
         
-        // Get stages with boolean conversion
+        // Get stages with boolean conversion and ranking config parsing
         const stagesRaw = db.prepare(`
             SELECT * FROM stages WHERE competition_id = ? ORDER BY created_at ASC
         `).all(id);
@@ -67,7 +67,8 @@ router.get('/:id', (req, res) => {
         const stages = stagesRaw.map(s => ({
             ...s,
             type: s.type || 'normal',
-            allowParticipantScoring: s.allow_participant_scoring !== 0
+            allowParticipantScoring: s.allow_participant_scoring !== 0,
+            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null
         }));
         
         res.json({
@@ -115,8 +116,8 @@ router.post('/', (req, res) => {
         
         // Insert stages
         const insertStage = db.prepare(`
-            INSERT INTO stages (id, competition_id, name, weight, max_score, type, allow_participant_scoring)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO stages (id, competition_id, name, weight, max_score, type, allow_participant_scoring, ranking_config)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `);
         
         for (const stage of stageConfigs) {
@@ -128,7 +129,8 @@ router.post('/', (req, res) => {
                 stage.weight ?? 1.0,
                 100,
                 stage.type || 'normal',
-                stage.allowParticipantScoring !== false ? 1 : 0
+                stage.allowParticipantScoring !== false ? 1 : 0,
+                stage.rankingConfig ? JSON.stringify(stage.rankingConfig) : null
             );
         }
         
@@ -138,7 +140,8 @@ router.post('/', (req, res) => {
         const stages = stagesRaw.map(s => ({
             ...s,
             type: s.type || 'normal',
-            allowParticipantScoring: s.allow_participant_scoring !== 0
+            allowParticipantScoring: s.allow_participant_scoring !== 0,
+            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null
         }));
         
         res.status(201).json({

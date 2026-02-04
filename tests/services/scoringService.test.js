@@ -51,6 +51,154 @@ describe('scoringService', () => {
             expect(result.score).toBeNull();
             expect(result.voteCount).toBe(0);
         });
+
+        describe('ranking stages', () => {
+            it('should convert placement to score for ranking stage with placement method', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 2 } // 2nd place
+                ];
+                const participants = [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'placement' }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // With 3 participants: step = 100 / 2 = 50
+                // 2nd place = 50 points
+                expect(result.score).toBe(50);
+                expect(result.placement).toBe(2);
+                expect(result.voteCount).toBe(1);
+            });
+
+            it('should convert placement to score for ranking stage with points method', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 1 } // 1st place
+                ];
+                const participants = [
+                    { id: 'user-1', isGuest: false }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'points', points: [25, 18, 15] }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // 1st place with points [25, 18, 15] = 25
+                expect(result.score).toBe(25);
+                expect(result.placement).toBe(1);
+            });
+
+            it('should calculate dynamic scores based on participant count', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 3 } // 3rd place
+                ];
+                // 5 participants
+                const participants = [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false },
+                    { id: 'user-4', isGuest: false },
+                    { id: 'user-5', isGuest: false }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'placement' }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // With 5 participants: step = 100 / 4 = 25
+                // 3rd place = 100 - (3-1)*25 = 50 points
+                expect(result.score).toBe(50);
+            });
+
+            it('should average multiple placement votes', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 2 },
+                    { stageId: 'stage-1', voterId: 'user-3', targetId: 'user-2', score: 4 }
+                ];
+                // 5 participants
+                const participants = [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false },
+                    { id: 'user-4', isGuest: false },
+                    { id: 'user-5', isGuest: false }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'placement' }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // Average placement = (2 + 4) / 2 = 3
+                // With 5 participants: step = 100 / 4 = 25
+                // Score = 100 - (3-1)*25 = 50
+                expect(result.placement).toBe(3);
+                expect(result.score).toBe(50);
+            });
+
+            it('should apply guest weight to ranking votes', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 1 },
+                    { stageId: 'stage-1', voterId: 'guest-1', targetId: 'user-2', score: 3 }
+                ];
+                // 5 participants (3 regular + 1 guest voter + 1 target)
+                const participants = [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false },
+                    { id: 'guest-1', isGuest: true }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'placement' }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // Weighted placement = (1*1.0 + 3*0.5) / (1.0 + 0.5) = 2.5 / 1.5 = 1.67
+                expect(result.placement).toBeCloseTo(1.67, 1);
+            });
+
+            it('should exclude guests from participant count for scoring', () => {
+                const votes = [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 2 } // 2nd place
+                ];
+                // 3 regular participants + 2 guests = 5 total, but only 3 count for scoring
+                const participants = [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false },
+                    { id: 'guest-1', isGuest: true },
+                    { id: 'guest-2', isGuest: true }
+                ];
+                const stage = {
+                    id: 'stage-1',
+                    type: 'ranking',
+                    rankingConfig: { method: 'placement' }
+                };
+                
+                const result = calculateStageScore(votes, participants, 'stage-1', 'user-2', stage);
+                
+                // With 3 non-guest participants: step = 100 / 2 = 50
+                // 2nd place = 50 points
+                expect(result.score).toBe(50);
+            });
+        });
     });
 
     describe('calculateFinalScore', () => {
@@ -113,6 +261,37 @@ describe('scoringService', () => {
             const result = calculateFinalScore(competition, 'user-1');
             
             expect(result.finalScore).toBeNull();
+        });
+
+        it('should handle ranking stages in final score calculation', () => {
+            const competition = {
+                stages: [
+                    { id: 'stage-1', name: 'Normal Stage', weight: 50, order: 0, type: 'normal' },
+                    { id: 'stage-2', name: 'Ranking Stage', weight: 50, order: 1, type: 'ranking', rankingConfig: { method: 'placement' } }
+                ],
+                participants: [
+                    { id: 'user-1', isGuest: false },
+                    { id: 'user-2', isGuest: false },
+                    { id: 'user-3', isGuest: false }
+                ],
+                votes: [
+                    { stageId: 'stage-1', voterId: 'user-1', targetId: 'user-2', score: 80 },
+                    { stageId: 'stage-2', voterId: 'user-1', targetId: 'user-2', score: 2 } // 2nd place
+                ]
+            };
+            
+            const result = calculateFinalScore(competition, 'user-2');
+            
+            // With 3 participants: step = 100 / 2 = 50
+            // Stage 1: 80, Stage 2: 50 (2nd place with 3 participants)
+            // Total weight = 50 + 50 = 100
+            // Final = 80 * 0.5 + 50 * 0.5 = 40 + 25 = 65
+            expect(result.finalScore).toBe(65);
+            
+            const stageScores = Array.from(result.stageScores.values());
+            expect(stageScores[0].stageType).toBe('normal');
+            expect(stageScores[1].stageType).toBe('ranking');
+            expect(stageScores[1].placement).toBe(2);
         });
     });
 

@@ -18,16 +18,78 @@ function getVoterWeight(isGuest, guestWeight = DEFAULT_GUEST_WEIGHT) {
 }
 
 /**
+ * Calculate ranking score based on placement and participant count
+ * For placement-based: 1st=100, last=0, evenly distributed steps
+ * @param {number} placement - Placement position (1-based)
+ * @param {number} participantCount - Number of participants
+ * @returns {number} Calculated score (0-100)
+ */
+function calculateRankingScore(placement, participantCount) {
+    if (placement < 1 || participantCount <= 1) {
+        return placement < 1 ? 0 : 100;
+    }
+    
+    // Dynamic scoring: 1st = 100, last = 0, steps = 100/(n-1)
+    const stepSize = 100 / (participantCount - 1);
+    const score = 100 - (placement - 1) * stepSize;
+    
+    return Math.max(0, Math.min(100, Math.round(score * 100) / 100));
+}
+
+/**
  * Calculate weighted average of votes considering voter types
  * @param {Object[]} votes - Array of vote objects with score and is_guest_voter
  * @param {number} guestWeight - Weight for guest votes (default: 0.5)
- * @returns {Object} { averageScore: number, totalWeight: number, voteCount: number }
+ * @param {boolean} isRankingStage - Whether this is a ranking stage
+ * @param {number} participantCount - Number of participants (for ranking stages)
+ * @param {string} rankingMethod - Ranking method: 'placement' or 'points'
+ * @param {Object} rankingConfig - Ranking configuration
+ * @returns {Object} { averageScore: number, totalWeight: number, voteCount: number, placement: number|null }
  */
-function calculateWeightedVoteAverage(votes, guestWeight = DEFAULT_GUEST_WEIGHT) {
+function calculateWeightedVoteAverage(votes, guestWeight = DEFAULT_GUEST_WEIGHT, isRankingStage = false, participantCount = 0, rankingMethod = 'placement', rankingConfig = null) {
     if (votes.length === 0) {
-        return { averageScore: 0, totalWeight: 0, voteCount: 0 };
+        return { averageScore: 0, totalWeight: 0, voteCount: 0, placement: null };
     }
 
+    // For ranking stages, calculate based on placements
+    if (isRankingStage) {
+        let weightedPlacementSum = 0;
+        let totalWeight = 0;
+
+        for (const vote of votes) {
+            const voterWeight = getVoterWeight(vote.is_guest_voter, guestWeight);
+            // vote.score contains the placement (1, 2, 3...)
+            weightedPlacementSum += vote.score * voterWeight;
+            totalWeight += voterWeight;
+        }
+
+        if (totalWeight === 0) {
+            return { averageScore: 0, totalWeight: 0, voteCount: votes.length, placement: null };
+        }
+
+        const avgPlacement = weightedPlacementSum / totalWeight;
+        const roundedPlacement = Math.round(avgPlacement);
+        
+        // Calculate score based on placement
+        let score;
+        if (rankingMethod === 'points' && rankingConfig && rankingConfig.points) {
+            // Points-based scoring
+            const points = rankingConfig.points;
+            score = points[roundedPlacement - 1] || 0;
+        } else {
+            // Placement-based dynamic scoring
+            score = calculateRankingScore(roundedPlacement, participantCount);
+        }
+
+        return {
+            averageScore: score,
+            totalWeight,
+            voteCount: votes.length,
+            placement: avgPlacement
+        };
+    }
+
+    // Normal stages - calculate weighted average of scores (0-100)
     let weightedSum = 0;
     let totalWeight = 0;
 
@@ -38,13 +100,14 @@ function calculateWeightedVoteAverage(votes, guestWeight = DEFAULT_GUEST_WEIGHT)
     }
 
     if (totalWeight === 0) {
-        return { averageScore: 0, totalWeight: 0, voteCount: votes.length };
+        return { averageScore: 0, totalWeight: 0, voteCount: votes.length, placement: null };
     }
 
     return {
         averageScore: weightedSum / totalWeight,
         totalWeight,
-        voteCount: votes.length
+        voteCount: votes.length,
+        placement: null
     };
 }
 
@@ -100,10 +163,16 @@ router.get('/competition/:competitionId', (req, res) => {
             WHERE competition_id = ? AND (is_guest = 0 OR is_guest IS NULL)
         `).all(competitionId);
         
-        // Get all stages with their weights
+        // Get all stages with their weights and ranking config
         const stages = db.prepare(`
-            SELECT id, name, weight, max_score FROM stages WHERE competition_id = ?
+            SELECT id, name, weight, max_score, type, ranking_config FROM stages WHERE competition_id = ?
         `).all(competitionId);
+        
+        // Get participant count for ranking calculations (exclude guests)
+        const participantCount = db.prepare(`
+            SELECT COUNT(*) as count FROM users 
+            WHERE competition_id = ? AND (is_guest = 0 OR is_guest IS NULL)
+        `).get(competitionId).count;
         
         // Check if we have any non-zero weights
         const hasNonZeroWeights = stages.some(s => s.weight !== 0);
@@ -118,6 +187,10 @@ router.get('/competition/:competitionId', (req, res) => {
         // Calculate scores for each user
         const userScores = users.map(user => {
             const stageScores = stages.map(stage => {
+                // Parse ranking config if present
+                const rankingConfig = stage.ranking_config ? JSON.parse(stage.ranking_config) : null;
+                const isRankingStage = stage.type === 'ranking';
+                
                 // Get all votes for this user in this stage with voter details and guest status
                 const votes = db.prepare(`
                     SELECT v.score, v.voter_id, u.nickname as voter_nickname, u.is_guest as is_guest_voter
@@ -127,7 +200,15 @@ router.get('/competition/:competitionId', (req, res) => {
                 `).all(stage.id, user.id);
                 
                 // Calculate weighted average score considering guest/participant status
-                const { averageScore, voteCount } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
+                // For ranking stages, pass additional parameters to convert placements to scores
+                const { averageScore, voteCount, placement } = calculateWeightedVoteAverage(
+                    votes, 
+                    competitionGuestWeight,
+                    isRankingStage,
+                    participantCount,
+                    rankingConfig?.method || 'placement',
+                    rankingConfig
+                );
                 
                 // Calculate weighted score using normalized weight
                 const normalizedWeight = normalizedWeights.get(stage.id) || 0;
@@ -142,6 +223,8 @@ router.get('/competition/:competitionId', (req, res) => {
                     averageScore: Number(averageScore.toFixed(2)),
                     weightedScore: Number(weightedScore.toFixed(2)),
                     weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
+                    stageType: stage.type || 'normal',
+                    placement: placement,
                     votes: votes.map(v => ({
                         voterId: v.voter_id,
                         voterNickname: v.voter_nickname,
@@ -218,6 +301,7 @@ router.get('/competition/:competitionId', (req, res) => {
                 name: s.name,
                 weight: s.weight,
                 maxScore: s.max_score,
+                type: s.type || 'normal',
                 weightType: s.weight < 0 ? 'penalty' : s.weight > 0 ? 'bonus' : 'neutral',
             })),
             userScores,

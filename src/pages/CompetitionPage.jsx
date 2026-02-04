@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -8,7 +8,8 @@ import Modal from '@/components/ui/Modal';
 import CompetitionService from '@/services/competitionService';
 import VoteService from '@/services/voteService';
 import { getVotingProgress } from '@/services/scoringService';
-import { getStageTypeIcon } from '@/types/stage';
+import { getStageTypeIcon, getStageTypeLabel } from '@/types/stage';
+import RankingInput from '@/components/stages/RankingInput';
 
 import styles from './CompetitionPage.module.css';
 
@@ -18,7 +19,6 @@ import styles from './CompetitionPage.module.css';
  */
 const CompetitionPage = () => {
     const { id } = useParams();
-    const navigate = useNavigate();
     
     const [competition, setCompetition] = useState(null);
     const [currentParticipantId, setCurrentParticipantId] = useState(null);
@@ -234,8 +234,12 @@ const CompetitionPage = () => {
             return;
         }
         
-        // Prevent self-voting
-        if (targetId === currentParticipantId) {
+        // Check if this is a creator-only stage
+        const stage = competition?.stages?.find(s => s.id === stageId);
+        const isCreatorOnlyStage = stage?.allowParticipantScoring === false;
+        
+        // Prevent self-voting, except for creators on creator-only stages
+        if (targetId === currentParticipantId && !(isCreator() && isCreatorOnlyStage)) {
             return;
         }
         
@@ -269,7 +273,74 @@ const CompetitionPage = () => {
                 // Keep in pending on error so polling doesn't overwrite the user's intended value
             }
         }, 500); // 500ms debounce
+    }, [currentParticipantId, competition]);
+
+    // Handle ranking stage submission
+    // For ranking stages, we store the placement as the score (1st = 100, 2nd = 90, etc.)
+    const handleRankingChange = useCallback((stageId, orderedParticipantIds) => {
+        // Mark all ranking votes as pending
+        orderedParticipantIds.forEach((targetId, index) => {
+            const voteKey = `${stageId}_${targetId}`;
+            pendingVotesRef.current.add(voteKey);
+            
+            // Store placement position (1-based) as the vote value
+            // Actual score will be calculated by the scoring service
+            setVotes(prev => ({
+                ...prev,
+                [voteKey]: index + 1
+            }));
+        });
+        
+        // Debounce save to API
+        if (saveTimeoutRef.current) {
+            clearTimeout(saveTimeoutRef.current);
+        }
+        
+        saveTimeoutRef.current = setTimeout(async () => {
+            try {
+                // Submit all placement votes
+                for (let i = 0; i < orderedParticipantIds.length; i++) {
+                    const targetId = orderedParticipantIds[i];
+                    const placement = i + 1;
+                    
+                    await VoteService.submitVote({
+                        stageId,
+                        voterId: currentParticipantId,
+                        targetId,
+                        score: placement
+                    });
+                    
+                    const voteKey = `${stageId}_${targetId}`;
+                    pendingVotesRef.current.delete(voteKey);
+                }
+            } catch (error) {
+                console.error('Failed to submit ranking:', error);
+            }
+        }, 500);
     }, [currentParticipantId]);
+
+    // Get ranking order from votes for a stage
+    const getRankingOrder = (stageId) => {
+        const stageVotes = Object.entries(votes)
+            .filter(([key]) => key.startsWith(`${stageId}_`))
+            .map(([key, placement]) => {
+                const targetId = key.split('_')[1];
+                return { targetId, placement };
+            })
+            .sort((a, b) => a.placement - b.placement);
+        
+        return stageVotes.map(v => v.targetId);
+    };
+
+    // Get normal (non-ranking) votable stages
+    const getNormalVotableStages = () => {
+        return getVotableStages().filter(s => s.type !== 'ranking');
+    };
+
+    // Get ranking votable stages
+    const getRankingVotableStages = () => {
+        return getVotableStages().filter(s => s.type === 'ranking');
+    };
 
     // Get participant display name
     const getParticipantName = (participant) => {
@@ -393,12 +464,12 @@ const CompetitionPage = () => {
                     </div>
                 ) : (
                     <>
-                        {/* Votable Stages Grid */}
-                        {getVotableStages().length > 0 && (
+                        {/* Normal Stages Voting Grid */}
+                        {getNormalVotableStages().length > 0 && (
                             <div className={styles.votingGrid}>
                                 <div className={styles.gridHeader}>
                                     <div className={styles.gridCell}>Participant</div>
-                                    {getVotableStages().map(stage => (
+                                    {getNormalVotableStages().map(stage => (
                                         <div key={stage.id} className={styles.gridCell}>
                                             <span title={stage.type ? getStageTypeIcon(stage.type) : '🗳️'}>
                                                 {stage.name}
@@ -409,7 +480,18 @@ const CompetitionPage = () => {
                                 </div>
                                 
                                 {competition.participants
-                                    .filter(p => p.id !== currentParticipantId) // Don't show self in voting grid
+                                    .filter(p => {
+                                        // For normal stages, don't show self in voting grid
+                                        // For creator-only stages, creator CAN vote on themselves
+                                        const isCreatorStage = getNormalVotableStages().some(s => s.allowParticipantScoring === false);
+                                        if (p.id === currentParticipantId && !isCreator()) {
+                                            return false; // Non-creators can't vote on themselves
+                                        }
+                                        if (p.id === currentParticipantId && isCreator() && !isCreatorStage) {
+                                            return false; // Creator in normal stage can't vote on themselves
+                                        }
+                                        return true;
+                                    })
                                     .filter(p => !p.isGuest && p.isParticipant !== false) // Don't show guests
                                     .map(participant => (
                                         <div key={participant.id} className={styles.gridRow}>
@@ -421,7 +503,7 @@ const CompetitionPage = () => {
                                                     <span className={styles.guestBadge}>Guest</span>
                                                 )}
                                             </div>
-                                            {getVotableStages().map(stage => (
+                                            {getNormalVotableStages().map(stage => (
                                                 <div key={stage.id} className={styles.scoreCell}>
                                                     <input
                                                         type="number"
@@ -436,6 +518,38 @@ const CompetitionPage = () => {
                                             ))}
                                         </div>
                                     ))}
+                            </div>
+                        )}
+
+                        {/* Ranking Stages */}
+                        {getRankingVotableStages().length > 0 && (
+                            <div className={styles.rankingStagesSection}>
+                                {getRankingVotableStages().map(stage => (
+                                    <div key={stage.id} className={styles.rankingStage}>
+                                        <div className={styles.rankingStageHeader}>
+                                            <h4 className={styles.rankingStageTitle}>
+                                                <span className={styles.rankingStageIcon}>
+                                                    {getStageTypeIcon('ranking')}
+                                                </span>
+                                                {stage.name}
+                                                <span className={styles.weight}>({stage.weight})</span>
+                                            </h4>
+                                            <span className={styles.rankingStageLabel}>
+                                                {getStageTypeLabel('ranking')}
+                                            </span>
+                                        </div>
+                                        <RankingInput
+                                            participantIds={getRankingOrder(stage.id)}
+                                            participants={competition.participants
+                                                // Show ALL participants (including creator) in ranking stages
+                                                // Everyone should be rankable, including the creator themselves
+                                                .filter(p => !p.isGuest)}
+                                            onChange={(orderedIds) => handleRankingChange(stage.id, orderedIds)}
+                                            disabled={false}
+                                            readOnly={!isCreator() && stage.allowParticipantScoring === false}
+                                        />
+                                    </div>
+                                ))}
                             </div>
                         )}
 

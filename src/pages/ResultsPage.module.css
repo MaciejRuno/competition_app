@@ -411,6 +411,20 @@
     border-radius: 12px;
 }
 
+/* Stage Type Icons */
+.stageTypeIcon {
+    margin-right: 8px;
+    font-size: 1.1rem;
+}
+
+/* Placement Badge */
+.placementBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 1rem;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .resultsPage {
