@@ -503,19 +503,35 @@ const CompetitionPage = () => {
                                                     <span className={styles.guestBadge}>Guest</span>
                                                 )}
                                             </div>
-                                            {getNormalVotableStages().map(stage => (
-                                                <div key={stage.id} className={styles.scoreCell}>
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        max="100"
-                                                        value={votes[`${stage.id}_${participant.id}`] ?? ''}
-                                                        onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
-                                                        placeholder="0-100"
-                                                        className={styles.scoreInput}
-                                                    />
-                                                </div>
-                                            ))}
+                                            {getNormalVotableStages().map(stage => {
+                                                // Check if this competition has any creator-only stages
+                                                const hasCreatorOnlyStages = competition?.stages?.some(
+                                                    s => s.allowParticipantScoring === false
+                                                );
+                                                // For creator's own row: show em dash on normal stages when creator-only stages exist
+                                                // (creator should only see their editable score in creator-only stages)
+                                                const isNormalStage = stage.allowParticipantScoring !== false;
+                                                const isTargetSelf = participant.id === currentParticipantId;
+                                                const showNotApplicable = isCreator() && isTargetSelf && isNormalStage && hasCreatorOnlyStages;
+                                                
+                                                return (
+                                                    <div key={stage.id} className={styles.scoreCell}>
+                                                        {showNotApplicable ? (
+                                                            <span className={styles.notApplicable}>—</span>
+                                                        ) : (
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                max="100"
+                                                                value={votes[`${stage.id}_${participant.id}`] ?? ''}
+                                                                onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
+                                                                placeholder="0-100"
+                                                                className={styles.scoreInput}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     ))}
                             </div>

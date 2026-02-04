@@ -224,6 +224,13 @@
     align-items: center;
 }
 
+.notApplicable {
+    width: 80px;
+    text-align: center;
+    color: #a0aec0;
+    font-size: 1rem;
+}
+
 .scoreInput {
     width: 80px;
     padding: 10px 12px;

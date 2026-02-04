@@ -647,41 +647,43 @@ const HomePage = () => {
                                                 />
                                             )}
                                             
-                                            {/* Participant Scoring Toggle */}
-                                            <Box 
-                                                sx={{ 
-                                                    display: 'flex', 
-                                                    alignItems: 'center', 
-                                                    justifyContent: 'space-between',
-                                                    p: 1.5,
-                                                    bgcolor: 'background.paper',
-                                                    borderRadius: 1,
-                                                    border: '1px solid',
-                                                    borderColor: 'divider',
-                                                }}
-                                            >
-                                                <Box>
-                                                    <Typography variant="body2" fontWeight={500}>
-                                                        Allow Participant Scoring
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
-                                                        {stage.allowParticipantScoring 
-                                                            ? 'Participants can submit scores' 
-                                                            : 'Only you (creator) can enter scores'}
-                                                    </Typography>
-                                                </Box>
-                                                <Box
-                                                    component="input"
-                                                    type="checkbox"
-                                                    checked={stage.allowParticipantScoring}
-                                                    onChange={(e) => handleStageAllowParticipantScoringChange(stage.id, e.target.checked)}
-                                                    sx={{
-                                                        width: 20,
-                                                        height: 20,
-                                                        cursor: 'pointer',
+                                            {/* Participant Scoring Toggle - Only for normal stages */}
+                                            {stage.type === 'normal' && (
+                                                <Box 
+                                                    sx={{ 
+                                                        display: 'flex', 
+                                                        alignItems: 'center', 
+                                                        justifyContent: 'space-between',
+                                                        p: 1.5,
+                                                        bgcolor: 'background.paper',
+                                                        borderRadius: 1,
+                                                        border: '1px solid',
+                                                        borderColor: 'divider',
                                                     }}
-                                                />
-                                            </Box>
+                                                >
+                                                    <Box>
+                                                        <Typography variant="body2" fontWeight={500}>
+                                                            Allow Participant Scoring
+                                                        </Typography>
+                                                        <Typography variant="caption" color="text.secondary">
+                                                            {stage.allowParticipantScoring 
+                                                                ? 'Participants can submit scores' 
+                                                                : 'Only you (creator) can enter scores'}
+                                                        </Typography>
+                                                    </Box>
+                                                    <Box
+                                                        component="input"
+                                                        type="checkbox"
+                                                        checked={stage.allowParticipantScoring}
+                                                        onChange={(e) => handleStageAllowParticipantScoringChange(stage.id, e.target.checked)}
+                                                        sx={{
+                                                            width: 20,
+                                                            height: 20,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    />
+                                                </Box>
+                                            )}
                                             
                                             <WeightSlider
                                                 value={stage.weight}
