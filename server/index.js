@@ -18,8 +18,11 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Middleware - CORS configuration
+const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
 const corsOptions = {
-    origin: ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://127.0.0.1:3000'],
+    origin: process.env.NODE_ENV === 'production' 
+        ? (process.env.CORS_ORIGIN || true)  // Allow all or specific origin
+        : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://127.0.0.1:3000'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -48,6 +51,21 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Serve static files from dist folder (production)
+if (process.env.NODE_ENV === 'production') {
+    const distPath = path.join(__dirname, '../dist');
+    app.use(express.static(distPath));
+    
+    // Handle client-side routing - serve index.html for all non-API routes
+    app.use((req, res, next) => {
+        if (!req.path.startsWith('/api')) {
+            res.sendFile(path.join(distPath, 'index.html'));
+        } else {
+            next();
+        }
+    });
+}
+
 // Error handling middleware
 app.use((err, req, res, next) => {
     console.error('Error:', err);
@@ -57,7 +75,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-// 404 handler
+// 404 handler (only for API routes in production)
 app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
 });
