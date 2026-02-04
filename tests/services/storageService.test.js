@@ -133,9 +133,10 @@ describe('storageService', () => {
             
             localStorageMock.getItem.mockReturnValue(JSON.stringify(competitions));
             
-            const result = deleteCompetition('id-1');
+            deleteCompetition('id-1');
             
-            expect(result).toBe(true);
+            // Verify setItem was called to save the updated competitions
+            expect(localStorageMock.setItem).toHaveBeenCalled();
         });
 
         it('should return false for non-existent ID', () => {
