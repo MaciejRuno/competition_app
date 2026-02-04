@@ -417,12 +417,18 @@ describe('CompetitionService', () => {
 - List tasks at the top, check off completed items
 - Keep the task list simple and actionable
 
-**2. One Task at a Time**
+**2. TODO.md Workflow**
+- When working on tasks from `TODO.md`:
+  - Commit changes after completing each section/task
+  - Keep `TODO.md` updated by marking tasks as done after committing
+  - Use descriptive commit messages that reference the task being completed
+
+**3. One Task at a Time**
 - Work on exactly one task from todo.md per session
 - Complete the task fully before moving to the next
 - Don't multitask or switch between unrelated tasks
 
-**3. Git Commits**
+**4. Git Commits**
 - Commit changes to git with short, descriptive messages
 - Keep commit messages one to two sentences focused on the "why" rather than "what"
 - Example: "Add user authentication flow" or "Fix voting calculation bug"
