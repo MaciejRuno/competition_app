@@ -1,0 +1,359 @@
+.competitionPage {
+    min-height: 100vh;
+    padding: 24px;
+    background: #f7fafc;
+}
+
+.loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    gap: 16px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #4299e1;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    text-align: center;
+    gap: 16px;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.headerContent {
+    flex: 1;
+}
+
+.title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1a202c;
+    margin: 0 0 8px 0;
+}
+
+.meta {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.participantCount {
+    font-size: 0.9rem;
+    color: #718096;
+}
+
+.youBadge {
+    font-size: 0.875rem;
+    padding: 4px 12px;
+    background: #c6f6d5;
+    color: #276749;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.headerActions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.inviteButton {
+    white-space: nowrap;
+}
+
+/* Progress Section */
+.progressSection {
+    margin-bottom: 24px;
+    padding: 16px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.progressHeader {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.progressLabel {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #4a5568;
+}
+
+.progressValue {
+    font-size: 0.875rem;
+    color: #718096;
+}
+
+.progressBar {
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    background: linear-gradient(90deg, #4299e1, #667eea);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+
+/* Voting Card */
+.votingCard {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.waitingMessage {
+    text-align: center;
+    padding: 48px 24px;
+}
+
+.waitingMessage h3 {
+    color: #4a5568;
+    margin: 0 0 8px 0;
+}
+
+.waitingMessage p {
+    color: #718096;
+    margin: 0;
+}
+
+/* Voting Grid */
+.votingGrid {
+    display: flex;
+    flex-direction: column;
+}
+
+.gridHeader {
+    display: grid;
+    grid-template-columns: 200px repeat(auto-fit, minmax(100px, 1fr));
+    gap: 12px;
+    padding: 16px;
+    background: #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 600;
+    color: #2d3748;
+}
+
+.gridRow {
+    display: grid;
+    grid-template-columns: 200px repeat(auto-fit, minmax(100px, 1fr));
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid #e2e8f0;
+    align-items: center;
+}
+
+.gridRow:last-child {
+    border-bottom: none;
+}
+
+.gridRow:hover {
+    background: #f7fafc;
+}
+
+.gridCell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.weight {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #718096;
+}
+
+.participantCell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.participantName {
+    font-weight: 500;
+    color: #2d3748;
+}
+
+.guestBadge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    background: #fed7e2;
+    color: #97266d;
+    border-radius: 10px;
+    width: fit-content;
+}
+
+.scoreCell {
+    display: flex;
+    align-items: center;
+}
+
+.scoreInput {
+    width: 80px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 1rem;
+    text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.scoreInput:focus {
+    outline: none;
+    border-color: #4299e1;
+    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
+}
+
+.scoreInput::placeholder {
+    color: #a0aec0;
+}
+
+/* Guest Notice */
+.guestNotice {
+    margin-top: 16px;
+    padding: 16px;
+    background: #fffaf0;
+    border: 1px solid #fbd38d;
+    border-radius: 8px;
+    text-align: center;
+    color: #c05621;
+}
+
+.joinAsParticipant {
+    margin-left: 8px;
+    background: none;
+    border: none;
+    color: #dd6b20;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+}
+
+.joinAsParticipant:hover {
+    color: #c05621;
+}
+
+/* Join Modal */
+.joinModal {
+    padding: 8px;
+}
+
+.joinDescription {
+    margin: 0 0 20px 0;
+    color: #4a5568;
+    line-height: 1.5;
+}
+
+.joinInput {
+    margin-bottom: 16px;
+}
+
+.joinError {
+    color: #e53e3e;
+    font-size: 0.875rem;
+    margin: -8px 0 16px 0;
+}
+
+.joinActions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.guestButton {
+    flex: 1;
+}
+
+.joinButton {
+    flex: 1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .competitionPage {
+        padding: 16px;
+    }
+    
+    .header {
+        flex-direction: column;
+    }
+    
+    .headerActions {
+        width: 100%;
+        justify-content: stretch;
+    }
+    
+    .headerActions > * {
+        flex: 1;
+    }
+    
+    .gridHeader,
+    .gridRow {
+        grid-template-columns: 150px repeat(auto-fit, minmax(80px, 1fr));
+        gap: 8px;
+        padding: 12px;
+    }
+    
+    .scoreInput {
+        width: 60px;
+        padding: 8px;
+    }
+    
+    .joinActions {
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 480px) {
+    .title {
+        font-size: 1.25rem;
+    }
+    
+    .gridHeader,
+    .gridRow {
+        grid-template-columns: 120px repeat(auto-fit, minmax(60px, 1fr));
+        font-size: 0.875rem;
+    }
+    
+    .scoreInput {
+        width: 50px;
+        padding: 6px;
+        font-size: 0.875rem;
+    }
+}
