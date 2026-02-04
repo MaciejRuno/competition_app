@@ -7,10 +7,8 @@ import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import CompetitionService from '@/services/competitionService';
 import VoteService from '@/services/voteService';
-
-
-
 import { getVotingProgress } from '@/services/scoringService';
+import { getStageTypeIcon } from '@/types/stage';
 
 import styles from './CompetitionPage.module.css';
 
@@ -289,6 +287,25 @@ const CompetitionPage = () => {
         return participant?.isGuest || participant?.isParticipant === false || false;
     };
 
+    // Check if current user is the creator
+    const isCreator = () => {
+        return competition?.createdBy === currentParticipantId;
+    };
+
+    // Get stages that the current user can vote on
+    const getVotableStages = () => {
+        if (!competition?.stages) return [];
+        if (isCreator()) return competition.stages;
+        return competition.stages.filter(s => s.allowParticipantScoring !== false);
+    };
+
+    // Get stages that are creator-only (for display purposes)
+    const getCreatorOnlyStages = () => {
+        if (!competition?.stages) return [];
+        if (isCreator()) return [];
+        return competition.stages.filter(s => s.allowParticipantScoring === false);
+    };
+
     // Copy invite link to clipboard
     const copyInviteLink = () => {
         const link = `${window.location.origin}/c/${id}`;
@@ -375,46 +392,88 @@ const CompetitionPage = () => {
                         <p>Share the invite link to bring more people in!</p>
                     </div>
                 ) : (
-                    <div className={styles.votingGrid}>
-                        <div className={styles.gridHeader}>
-                            <div className={styles.gridCell}>Participant</div>
-                            {competition.stages.map(stage => (
-                                <div key={stage.id} className={styles.gridCell}>
-                                    {stage.name}
-                                    <span className={styles.weight}>({stage.weight})</span>
-                                </div>
-                            ))}
-                        </div>
-                        
-                        {competition.participants
-                            .filter(p => p.id !== currentParticipantId) // Don't show self in voting grid
-                            .filter(p => !p.isGuest && p.isParticipant !== false) // Don't show guests
-                            .map(participant => (
-                                <div key={participant.id} className={styles.gridRow}>
-                                    <div className={styles.participantCell}>
-                                        <span className={styles.participantName}>
-                                            {getParticipantName(participant)}
-                                        </span>
-                                        {(participant.isGuest || participant.isParticipant === false) && (
-                                            <span className={styles.guestBadge}>Guest</span>
-                                        )}
-                                    </div>
-                                    {competition.stages.map(stage => (
-                                        <div key={stage.id} className={styles.scoreCell}>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                max="100"
-                                                value={votes[`${stage.id}_${participant.id}`] ?? ''}
-                                                onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
-                                                placeholder="0-100"
-                                                className={styles.scoreInput}
-                                            />
+                    <>
+                        {/* Votable Stages Grid */}
+                        {getVotableStages().length > 0 && (
+                            <div className={styles.votingGrid}>
+                                <div className={styles.gridHeader}>
+                                    <div className={styles.gridCell}>Participant</div>
+                                    {getVotableStages().map(stage => (
+                                        <div key={stage.id} className={styles.gridCell}>
+                                            <span title={stage.type ? getStageTypeIcon(stage.type) : '🗳️'}>
+                                                {stage.name}
+                                            </span>
+                                            <span className={styles.weight}>({stage.weight})</span>
                                         </div>
                                     ))}
                                 </div>
-                            ))}
-                    </div>
+                                
+                                {competition.participants
+                                    .filter(p => p.id !== currentParticipantId) // Don't show self in voting grid
+                                    .filter(p => !p.isGuest && p.isParticipant !== false) // Don't show guests
+                                    .map(participant => (
+                                        <div key={participant.id} className={styles.gridRow}>
+                                            <div className={styles.participantCell}>
+                                                <span className={styles.participantName}>
+                                                    {getParticipantName(participant)}
+                                                </span>
+                                                {(participant.isGuest || participant.isParticipant === false) && (
+                                                    <span className={styles.guestBadge}>Guest</span>
+                                                )}
+                                            </div>
+                                            {getVotableStages().map(stage => (
+                                                <div key={stage.id} className={styles.scoreCell}>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        max="100"
+                                                        value={votes[`${stage.id}_${participant.id}`] ?? ''}
+                                                        onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
+                                                        placeholder="0-100"
+                                                        className={styles.scoreInput}
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ))}
+                            </div>
+                        )}
+
+                        {/* Creator-Only Stages Notice */}
+                        {getCreatorOnlyStages().length > 0 && !isCreator() && (
+                            <div className={styles.creatorOnlyNotice}>
+                                <h4>📝 Creator-Managed Stages</h4>
+                                <p>The following stages are managed by the competition creator:</p>
+                                <ul>
+                                    {getCreatorOnlyStages().map(stage => (
+                                        <li key={stage.id}>
+                                            <strong>{stage.name}</strong> ({stage.weight})
+                                            <span className={styles.stageTypeBadge}>
+                                                {getStageTypeIcon(stage.type || 'normal')}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className={styles.creatorOnlyNote}>
+                                    Only the creator can enter scores for these stages.
+                                </p>
+                            </div>
+                        )}
+
+                        {/* No Votable Stages Message */}
+                        {getVotableStages().length === 0 && !isCreator() && (
+                            <div className={styles.waitingMessage}>
+                                <h3>All stages are creator-managed</h3>
+                                <p>The competition creator will enter all scores.</p>
+                                <p>You can view results on the results page.</p>
+                                <Link to={`/c/${id}/results`}>
+                                    <Button variant="primary" style={{ marginTop: '1rem' }}>
+                                        View Results
+                                    </Button>
+                                </Link>
+                            </div>
+                        )}
+                    </>
                 )}
             </Card>
 

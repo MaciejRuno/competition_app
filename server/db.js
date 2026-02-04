@@ -63,6 +63,8 @@ function createTables(db) {
             name TEXT NOT NULL,
             weight REAL NOT NULL DEFAULT 1.0,
             max_score INTEGER DEFAULT 10,
+            type TEXT DEFAULT 'normal',
+            allow_participant_scoring INTEGER DEFAULT 1,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
         )
@@ -103,6 +105,20 @@ function createTables(db) {
     // Migration: Add guest_weight column to existing databases
     try {
         db.exec(`ALTER TABLE competitions ADD COLUMN guest_weight REAL DEFAULT 0.5`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Migration: Add type column to stages table
+    try {
+        db.exec(`ALTER TABLE stages ADD COLUMN type TEXT DEFAULT 'normal'`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Migration: Add allow_participant_scoring column to stages table
+    try {
+        db.exec(`ALTER TABLE stages ADD COLUMN allow_participant_scoring INTEGER DEFAULT 1`);
     } catch {
         // Column already exists, ignore error
     }

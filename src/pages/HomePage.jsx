@@ -21,6 +21,12 @@ import Input from '@/components/ui/Input';
 import WeightSlider from '@/components/ui/WeightSlider';
 import CompetitionService from '@/services/competitionService';
 import { generateId } from '@/services/storageService';
+import { 
+    getStageTypeLabel, 
+    getStageTypeIcon, 
+    getStageTypeDescription,
+    DEFAULT_ALLOW_PARTICIPANT_SCORING 
+} from '@/types/stage';
 
 /**
  * Home Page - Create Competition and Browse Joinable Competitions
@@ -34,8 +40,24 @@ const HomePage = () => {
     const [competitionName, setCompetitionName] = useState('');
     const [guestWeight, setGuestWeight] = useState(0.5);
     const [stages, setStages] = useState([
-        { id: generateId(), name: 'Presentation', weight: 50, maxScore: 100, order: 0 },
-        { id: generateId(), name: 'Creativity', weight: 50, maxScore: 100, order: 1 }
+        { 
+            id: generateId(), 
+            name: 'Presentation', 
+            weight: 50, 
+            maxScore: 100, 
+            order: 0, 
+            type: 'normal', 
+            allowParticipantScoring: true 
+        },
+        { 
+            id: generateId(), 
+            name: 'Creativity', 
+            weight: 50, 
+            maxScore: 100, 
+            order: 1, 
+            type: 'normal', 
+            allowParticipantScoring: true 
+        }
     ]);
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -167,9 +189,27 @@ const HomePage = () => {
                 name: '', 
                 weight: 10, 
                 maxScore: 100,
-                order: prev.length 
+                order: prev.length,
+                type: 'normal',
+                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING.normal
             }
         ]);
+    };
+
+    const handleStageTypeChange = (stageId, type) => {
+        setStages(prev => prev.map(s => 
+            s.id === stageId ? { 
+                ...s, 
+                type, 
+                allowParticipantScoring: DEFAULT_ALLOW_PARTICIPANT_SCORING[type] 
+            } : s
+        ));
+    };
+
+    const handleStageAllowParticipantScoringChange = (stageId, allow) => {
+        setStages(prev => prev.map(s => 
+            s.id === stageId ? { ...s, allowParticipantScoring: allow } : s
+        ));
     };
 
     const removeStage = (stageId) => {
@@ -235,7 +275,9 @@ const HomePage = () => {
                 name: s.name.trim(),
                 weight: s.weight,
                 maxScore: 100,
-                order: idx
+                order: idx,
+                type: s.type,
+                allowParticipantScoring: s.allowParticipantScoring
             }));
             
             const competition = await CompetitionService.createCompetition({
@@ -528,6 +570,83 @@ const HomePage = () => {
                                                 >
                                                     <DeleteIcon />
                                                 </IconButton>
+                                            </Box>
+                                            
+                                            {/* Stage Type Selector */}
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                <Typography variant="body2" sx={{ minWidth: 45 }}>
+                                                    Type:
+                                                </Typography>
+                                                <Box 
+                                                    component="select"
+                                                    value={stage.type}
+                                                    onChange={(e) => handleStageTypeChange(stage.id, e.target.value)}
+                                                    sx={{
+                                                        flex: 1,
+                                                        p: 1,
+                                                        borderRadius: 1,
+                                                        border: '1px solid',
+                                                        borderColor: 'divider',
+                                                        bgcolor: 'background.paper',
+                                                        fontSize: '0.875rem',
+                                                        cursor: 'pointer',
+                                                        '&:focus': {
+                                                            outline: 'none',
+                                                            borderColor: 'primary.main',
+                                                        }
+                                                    }}
+                                                >
+                                                    <option value="normal">
+                                                        {getStageTypeIcon('normal')} {getStageTypeLabel('normal')}
+                                                    </option>
+                                                    <option value="ranking">
+                                                        {getStageTypeIcon('ranking')} {getStageTypeLabel('ranking')}
+                                                    </option>
+                                                    <option value="matchmaking">
+                                                        {getStageTypeIcon('matchmaking')} {getStageTypeLabel('matchmaking')}
+                                                    </option>
+                                                </Box>
+                                            </Box>
+                                            
+                                            {/* Stage Type Description */}
+                                            <Typography variant="caption" color="text.secondary">
+                                                {getStageTypeDescription(stage.type)}
+                                            </Typography>
+                                            
+                                            {/* Participant Scoring Toggle */}
+                                            <Box 
+                                                sx={{ 
+                                                    display: 'flex', 
+                                                    alignItems: 'center', 
+                                                    justifyContent: 'space-between',
+                                                    p: 1.5,
+                                                    bgcolor: 'background.paper',
+                                                    borderRadius: 1,
+                                                    border: '1px solid',
+                                                    borderColor: 'divider',
+                                                }}
+                                            >
+                                                <Box>
+                                                    <Typography variant="body2" fontWeight={500}>
+                                                        Allow Participant Scoring
+                                                    </Typography>
+                                                    <Typography variant="caption" color="text.secondary">
+                                                        {stage.allowParticipantScoring 
+                                                            ? 'Participants can submit scores' 
+                                                            : 'Only you (creator) can enter scores'}
+                                                    </Typography>
+                                                </Box>
+                                                <Box
+                                                    component="input"
+                                                    type="checkbox"
+                                                    checked={stage.allowParticipantScoring}
+                                                    onChange={(e) => handleStageAllowParticipantScoringChange(stage.id, e.target.checked)}
+                                                    sx={{
+                                                        width: 20,
+                                                        height: 20,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                />
                                             </Box>
                                             
                                             <WeightSlider

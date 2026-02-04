@@ -18,6 +18,8 @@ export interface Stage {
   name: string;
   weight: number;  // Raw weight (normalized on calculation)
   order: number;   // For display ordering
+  type: 'normal' | 'ranking' | 'matchmaking';  // Stage scoring mechanism
+  allowParticipantScoring: boolean;  // If false, only creator can edit scores
 }
 
 // Vote - A numeric score (0-100) given by a user/guest to a participant

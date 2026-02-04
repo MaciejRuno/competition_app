@@ -35,12 +35,18 @@ router.get('/:id', (req, res) => {
         const db = req.db;
         const { id } = req.params;
         
-        // Get competition
-        const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+        // Get competition with camelCase mapping
+        const competitionRaw = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
         
-        if (!competition) {
+        if (!competitionRaw) {
             return res.status(404).json({ error: 'Competition not found' });
         }
+        
+        const competition = {
+            ...competitionRaw,
+            createdBy: competitionRaw.created_by,
+            guestWeight: competitionRaw.guest_weight
+        };
         
         // Get users with isGuest and isParticipant flags
         const usersRaw = db.prepare(`
@@ -53,10 +59,16 @@ router.get('/:id', (req, res) => {
             isParticipant: u.is_guest !== 1
         }));
         
-        // Get stages
-        const stages = db.prepare(`
+        // Get stages with boolean conversion
+        const stagesRaw = db.prepare(`
             SELECT * FROM stages WHERE competition_id = ? ORDER BY created_at ASC
         `).all(id);
+        
+        const stages = stagesRaw.map(s => ({
+            ...s,
+            type: s.type || 'normal',
+            allowParticipantScoring: s.allow_participant_scoring !== 0
+        }));
         
         res.json({
             ...competition,
@@ -103,8 +115,8 @@ router.post('/', (req, res) => {
         
         // Insert stages
         const insertStage = db.prepare(`
-            INSERT INTO stages (id, competition_id, name, weight, max_score)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO stages (id, competition_id, name, weight, max_score, type, allow_participant_scoring)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
         
         for (const stage of stageConfigs) {
@@ -114,13 +126,20 @@ router.post('/', (req, res) => {
                 competitionId,
                 stage.name.trim(),
                 stage.weight ?? 1.0,
-                100
+                100,
+                stage.type || 'normal',
+                stage.allowParticipantScoring !== false ? 1 : 0
             );
         }
         
         // Return created competition
         const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(competitionId);
-        const stages = db.prepare('SELECT * FROM stages WHERE competition_id = ?').all(competitionId);
+        const stagesRaw = db.prepare('SELECT * FROM stages WHERE competition_id = ?').all(competitionId);
+        const stages = stagesRaw.map(s => ({
+            ...s,
+            type: s.type || 'normal',
+            allowParticipantScoring: s.allow_participant_scoring !== 0
+        }));
         
         res.status(201).json({
             ...competition,
@@ -182,6 +201,14 @@ router.post('/:id/join', (req, res) => {
             INSERT INTO users (id, competition_id, nickname, is_guest)
             VALUES (?, ?, ?, ?)
         `).run(userId, id, finalNickname, isGuestFlag);
+        
+        // If this is the first user joining and created_by is not set or matches the nickname,
+        // update created_by to this user's ID
+        if (!competition.created_by || competition.created_by === finalNickname) {
+            db.prepare(`
+                UPDATE competitions SET created_by = ? WHERE id = ?
+            `).run(userId, id);
+        }
         
         const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
         

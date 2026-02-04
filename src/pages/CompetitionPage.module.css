@@ -369,3 +369,49 @@
         font-size: 0.875rem;
     }
 }
+
+/* Creator-Only Stages Notice */
+.creatorOnlyNotice {
+    padding: 24px;
+    background: #fffaf0;
+    border-top: 1px solid #e2e8f0;
+}
+
+.creatorOnlyNotice h4 {
+    margin: 0 0 12px 0;
+    color: #744210;
+    font-size: 1rem;
+}
+
+.creatorOnlyNotice p {
+    margin: 0 0 12px 0;
+    color: #975a16;
+    font-size: 0.9rem;
+}
+
+.creatorOnlyNotice ul {
+    margin: 0 0 12px 0;
+    padding-left: 24px;
+    color: #975a16;
+}
+
+.creatorOnlyNotice li {
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.creatorOnlyNote {
+    font-size: 0.875rem;
+    font-style: italic;
+    color: #b7791f;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #fbd38d;
+}
+
+.stageTypeBadge {
+    font-size: 1rem;
+    margin-left: 4px;
+}
