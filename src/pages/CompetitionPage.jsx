@@ -6,6 +6,9 @@ import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import CompetitionService from '@/services/competitionService';
+import VoteService from '@/services/voteService';
+
+
 import { generateId } from '@/services/storageService';
 import { getVotingProgress } from '@/services/scoringService';
 
@@ -49,24 +52,40 @@ const CompetitionPage = () => {
                 setCompetition(transformedData);
                 
                 // Check if user already has a participant ID for this competition
-                const storedId = sessionStorage.getItem(`competition_${id}_participant`);
+                // Check both keys for backward compatibility: _participant (new) and _user (legacy)
+                let storedId = sessionStorage.getItem(`competition_${id}_participant`);
+                if (!storedId) {
+                    storedId = sessionStorage.getItem(`competition_${id}_user`);
+                }
                 
                 if (storedId && transformedData.participants.some(p => p.id === storedId)) {
                     setCurrentParticipantId(storedId);
+                    // Migrate legacy key to new key if needed
+                    if (!sessionStorage.getItem(`competition_${id}_participant`)) {
+                        sessionStorage.setItem(`competition_${id}_participant`, storedId);
+                    }
                 } else {
                     // New user - show join modal
                     setShowJoinModal(true);
                 }
                 
-                // Load existing votes
-                const existingVotes = {};
-                transformedData.votes?.forEach(vote => {
-                    existingVotes[`${vote.stageId}_${vote.targetId}`] = vote.score;
-                });
-                setVotes(existingVotes);
+                // Load current user's votes from API
+                if (storedId) {
+                    try {
+                        const userVotes = await VoteService.getUserVotesForCompetition(storedId, id);
+                        const existingVotes = {};
+                        userVotes.forEach(vote => {
+                            existingVotes[`${vote.stage_id}_${vote.target_id}`] = vote.score;
+                        });
+                        setVotes(existingVotes);
+                    } catch {
+                        // Silently ignore vote fetch errors
+                        setVotes({});
+                    }
+                }
                 
                 setLoading(false);
-            } catch (_err) {
+            } catch {
                 setError('Competition not found');
                 setLoading(false);
             }
@@ -101,7 +120,7 @@ const CompetitionPage = () => {
     }, [votes, competition, currentParticipantId]);
 
     // Handle joining as participant or guest
-    const handleJoin = (asGuest = false) => {
+    const handleJoin = async (asGuest = false) => {
         if (!asGuest && !joinNickname.trim()) {
             setJoinError('Please enter a nickname or join as guest');
             return;
@@ -112,24 +131,59 @@ const CompetitionPage = () => {
             return;
         }
         
-        const newParticipantId = generateId();
-        const participant = {
-            id: newParticipantId,
-            nickname: asGuest ? null : joinNickname.trim(),
-            joinedAt: new Date(),
-            isGuest: asGuest
-        };
-        
-        const updatedCompetition = {
-            ...competition,
-            participants: [...competition.participants, participant]
-        };
-        
-        try {
-            // Note: Participant is already added via API, just update local state
+        // Guest joining is local-only; participant joining calls the API
+        if (asGuest) {
+            const newParticipantId = generateId();
+            const participant = {
+                id: newParticipantId,
+                nickname: null,
+                joinedAt: new Date(),
+                isGuest: true
+            };
+            
+            const updatedCompetition = {
+                ...competition,
+                participants: [...competition.participants, participant]
+            };
+            
             setCompetition(updatedCompetition);
             setCurrentParticipantId(newParticipantId);
             sessionStorage.setItem(`competition_${id}_participant`, newParticipantId);
+            setShowJoinModal(false);
+            return;
+        }
+        
+        // Join as participant via API
+        try {
+            const nickname = joinNickname.trim();
+            const user = await CompetitionService.joinCompetition(id, nickname);
+            
+            // The server returns the user with a persistent ID
+            setCurrentParticipantId(user.id);
+            sessionStorage.setItem(`competition_${id}_participant`, user.id);
+            
+            // Refresh competition data to include the new participant
+            const data = await CompetitionService.getCompetitionById(id);
+            const transformedData = {
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || []
+            };
+            setCompetition(transformedData);
+            
+            // Load the new user's votes
+            try {
+                const userVotes = await VoteService.getUserVotesForCompetition(user.id, id);
+                const existingVotes = {};
+                userVotes.forEach(vote => {
+                    existingVotes[`${vote.stage_id}_${vote.target_id}`] = vote.score;
+                });
+                setVotes(existingVotes);
+            } catch {
+                // Silently ignore vote fetch errors
+                setVotes({});
+            }
+            
             setShowJoinModal(false);
         } catch (error) {
             console.error('Failed to join competition:', error);
@@ -144,6 +198,8 @@ const CompetitionPage = () => {
 
     // Debounced save ref
     const saveTimeoutRef = useRef(null);
+    // Track votes with pending (unsaved) changes to prevent polling from overwriting them
+    const pendingVotesRef = useRef(new Set());
 
     // Poll for updates every 3 seconds
     useEffect(() => {
@@ -158,7 +214,32 @@ const CompetitionPage = () => {
                     votes: data.votes || []
                 };
                 setCompetition(transformedData);
-            } catch (_err) {
+                
+                // Also refresh current user's votes to ensure consistency
+                const storedId = sessionStorage.getItem(`competition_${id}_participant`)
+                    || sessionStorage.getItem(`competition_${id}_user`);
+                if (storedId) {
+                    const userVotes = await VoteService.getUserVotesForCompetition(storedId, id);
+                    const existingVotes = {};
+                    userVotes.forEach(vote => {
+                        existingVotes[`${vote.stage_id}_${vote.target_id}`] = vote.score;
+                    });
+                    setVotes(prev => {
+                        // Merge server votes with local state, preserving pending (unsaved) votes
+                        const merged = { ...existingVotes };
+                        // Keep any pending votes that haven't been saved yet
+                        pendingVotesRef.current.forEach(key => {
+                            if (key in prev) {
+                                merged[key] = prev[key];
+                            }
+                        });
+                        // Only update if different to avoid unnecessary re-renders
+                        const prevStr = JSON.stringify(prev);
+                        const newStr = JSON.stringify(merged);
+                        return prevStr === newStr ? prev : merged;
+                    });
+                }
+            } catch {
                 // Silently ignore poll errors
             }
         }, 3000);
@@ -182,22 +263,35 @@ const CompetitionPage = () => {
         
         const voteKey = `${stageId}_${targetId}`;
         
+        // Mark this vote as pending (has unsaved changes)
+        pendingVotesRef.current.add(voteKey);
+        
         setVotes(prev => ({
             ...prev,
             [voteKey]: numValue
         }));
         
-        // Debounce save to storage
+        // Debounce save to API
         if (saveTimeoutRef.current) {
             clearTimeout(saveTimeoutRef.current);
         }
         
         saveTimeoutRef.current = setTimeout(async () => {
-            // TODO: Implement vote submission via API
-            // For now, votes are stored in local state only
-            console.log('Vote submitted:', { stageId, voterId: currentParticipantId, targetId, score: numValue });
+            try {
+                await VoteService.submitVote({
+                    stageId,
+                    voterId: currentParticipantId,
+                    targetId,
+                    score: numValue
+                });
+                // Remove from pending after successful save
+                pendingVotesRef.current.delete(voteKey);
+            } catch (error) {
+                console.error('Failed to submit vote:', error);
+                // Keep in pending on error so polling doesn't overwrite the user's intended value
+            }
         }, 500); // 500ms debounce
-    }, [competition, currentParticipantId]);
+    }, [currentParticipantId]);
 
     // Get participant display name
     const getParticipantName = (participant) => {
@@ -330,7 +424,7 @@ const CompetitionPage = () => {
                                                 type="number"
                                                 min="0"
                                                 max="100"
-                                                value={votes[`${stage.id}_${participant.id}`] || ''}
+                                                value={votes[`${stage.id}_${participant.id}`] ?? ''}
                                                 onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
                                                 placeholder="0-100"
                                                 className={styles.scoreInput}

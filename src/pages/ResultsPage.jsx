@@ -4,7 +4,7 @@ import { useParams, Link } from 'react-router-dom';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import CompetitionService from '@/services/competitionService';
-import { getLeaderboard } from '@/services/scoringService';
+import { getLeaderboardFromApi } from '@/services/scoringService';
 
 import styles from './ResultsPage.module.css';
 
@@ -22,21 +22,49 @@ const ResultsPage = () => {
     const [expandedParticipant, setExpandedParticipant] = useState(null);
     const [lastUpdated, setLastUpdated] = useState(new Date());
 
-    // Load competition and calculate leaderboard
+    // Load competition and scores
     const loadData = async () => {
         try {
-            const data = await CompetitionService.getCompetitionById(id);
+            // Fetch competition data and scores in parallel
+            const [competitionData, scoresData] = await Promise.all([
+                CompetitionService.getCompetitionById(id),
+                getLeaderboardFromApi(id)
+            ]);
             
-            // Transform API data to match frontend structure
+            // Transform competition data to match frontend structure
             const transformedData = {
-                ...data,
-                participants: data.users || [],
-                votes: data.votes || []
+                ...competitionData,
+                participants: competitionData.users || [],
+                stages: competitionData.stages || []
             };
             
             setCompetition(transformedData);
-            const board = getLeaderboard(transformedData);
-            setLeaderboard(board);
+            
+            // Transform scores data to leaderboard format
+            if (scoresData && scoresData.userScores) {
+                const board = scoresData.userScores.map((userScore, index) => ({
+                    participantId: userScore.userId,
+                    nickname: userScore.nickname,
+                    isGuest: false, // API doesn't track guest status for results
+                    finalScore: userScore.hasVotes ? userScore.finalScore : null,
+                    totalVotes: userScore.stageScores.reduce((sum, s) => sum + s.votesCount, 0),
+                    stageScores: userScore.stageScores.map(s => ({
+                        stageId: s.stageId,
+                        stageName: s.stageName,
+                        score: s.votesCount > 0 ? s.averageScore : null,
+                        voteCount: s.votesCount,
+                        weight: s.weight,
+                        weightedScore: s.weightedScore,
+                        votes: s.votes || [] // Individual votes
+                    })),
+                    rank: index + 1,
+                    hasVotes: userScore.hasVotes
+                }));
+                setLeaderboard(board);
+            } else {
+                setLeaderboard([]);
+            }
+            
             setLastUpdated(new Date());
             setLoading(false);
         } catch (_err) {
@@ -219,28 +247,42 @@ const ResultsPage = () => {
                                             <span>Votes</span>
                                         </div>
                                         {entry.stageScores.map((stageScore) => (
-                                            <div 
-                                                key={stageScore.stageId} 
-                                                className={styles.breakdownRow}
-                                            >
-                                                <span className={styles.breakdownStage}>
-                                                    {stageScore.stageName}
-                                                </span>
-                                                <span className={styles.breakdownWeight}>
-                                                    {getNormalizedWeight(
-                                                        competition.stages.find(s => s.id === stageScore.stageId)
-                                                    )}%
-                                                </span>
-                                                <span className={styles.breakdownScore}>
-                                                    {stageScore.score !== null 
-                                                        ? stageScore.score.toFixed(2) 
-                                                        : '—'
-                                                    }
-                                                </span>
-                                                <span className={styles.breakdownVotes}>
-                                                    {stageScore.voteCount}
-                                                </span>
-                                            </div>
+                                            <React.Fragment key={stageScore.stageId}>
+                                                <div className={styles.breakdownRow}>
+                                                    <span className={styles.breakdownStage}>
+                                                        {stageScore.stageName}
+                                                    </span>
+                                                    <span className={styles.breakdownWeight}>
+                                                        {getNormalizedWeight(
+                                                            competition.stages.find(s => s.id === stageScore.stageId)
+                                                        )}%
+                                                    </span>
+                                                    <span className={styles.breakdownScore}>
+                                                        {stageScore.score !== null 
+                                                            ? stageScore.score.toFixed(2) 
+                                                            : '—'
+                                                        }
+                                                    </span>
+                                                    <span className={styles.breakdownVotes}>
+                                                        {stageScore.voteCount}
+                                                    </span>
+                                                </div>
+                                                {/* Individual votes for this stage */}
+                                                {stageScore.votes && stageScore.votes.length > 0 && (
+                                                    <div className={styles.voteDetails}>
+                                                        {stageScore.votes.map((vote, idx) => (
+                                                            <div key={idx} className={styles.voteDetailItem}>
+                                                                <span className={styles.voteDetailVoter}>
+                                                                    {vote.voterNickname}
+                                                                </span>
+                                                                <span className={styles.voteDetailScore}>
+                                                                    {vote.score}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </React.Fragment>
                                         ))}
                                         <div className={styles.breakdownFormula}>
                                             Final Score = Σ(Stage Score × Stage Weight)

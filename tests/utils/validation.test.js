@@ -55,27 +55,27 @@ describe('isValidNickname', () => {
 
 describe('isValidScore', () => {
     it('returns true for valid score', () => {
-        expect(isValidScore(5, 0, 10)).toBe(true);
-        expect(isValidScore(0, 0, 10)).toBe(true);
-        expect(isValidScore(10, 0, 10)).toBe(true);
+        expect(isValidScore(50, 0, 100)).toBe(true);
+        expect(isValidScore(0, 0, 100)).toBe(true);
+        expect(isValidScore(100, 0, 100)).toBe(true);
     });
 
     it('returns false for score below minimum', () => {
-        expect(isValidScore(-1, 0, 10)).toBe(false);
+        expect(isValidScore(-1, 0, 100)).toBe(false);
     });
 
     it('returns false for score above maximum', () => {
-        expect(isValidScore(11, 0, 10)).toBe(false);
+        expect(isValidScore(101, 0, 100)).toBe(false);
     });
 
     it('returns false for non-number', () => {
-        expect(isValidScore('5', 0, 10)).toBe(false);
-        expect(isValidScore(null, 0, 10)).toBe(false);
+        expect(isValidScore('50', 0, 100)).toBe(false);
+        expect(isValidScore(null, 0, 100)).toBe(false);
     });
 
     it('uses default min and max', () => {
-        expect(isValidScore(5)).toBe(true);
-        expect(isValidScore(11)).toBe(false);
+        expect(isValidScore(50)).toBe(true);
+        expect(isValidScore(101)).toBe(false);
         expect(isValidScore(-1)).toBe(false);
     });
 });
@@ -294,10 +294,10 @@ describe('validateVoteData', () => {
     });
 
     it('returns error for out of range score', () => {
-        const vote = { voterId: 'user1', stageId: 'stage1', score: 11 };
+        const vote = { voterId: 'user1', stageId: 'stage1', score: 101 };
         const result = validateVoteData(vote);
         expect(result.isValid).toBe(false);
-        expect(result.errors).toContain('Score must be between 0-10');
+        expect(result.errors).toContain('Score must be between 0-100');
     });
 });
 

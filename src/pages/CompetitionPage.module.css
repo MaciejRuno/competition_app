@@ -244,6 +244,18 @@
     color: #a0aec0;
 }
 
+/* Remove number input spinners */
+.scoreInput::-webkit-outer-spin-button,
+.scoreInput::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.scoreInput[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
 /* Guest Notice */
 .guestNotice {
     margin-top: 16px;
@@ -331,7 +343,7 @@
     }
     
     .scoreInput {
-        width: 60px;
+        width: 70px;
         padding: 8px;
     }
     
@@ -352,7 +364,7 @@
     }
     
     .scoreInput {
-        width: 50px;
+        width: 60px;
         padding: 6px;
         font-size: 0.875rem;
     }

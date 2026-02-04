@@ -26,8 +26,8 @@ const HomePage = () => {
     const [nickname, setNickname] = useState('');
     const [competitionName, setCompetitionName] = useState('');
     const [stages, setStages] = useState([
-        { id: generateId(), name: 'Presentation', weight: 50, maxScore: 10, order: 0 },
-        { id: generateId(), name: 'Creativity', weight: 50, maxScore: 10, order: 1 }
+        { id: generateId(), name: 'Presentation', weight: 50, maxScore: 100, order: 0 },
+        { id: generateId(), name: 'Creativity', weight: 50, maxScore: 100, order: 1 }
     ]);
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,7 +68,7 @@ const HomePage = () => {
                 id: generateId(), 
                 name: '', 
                 weight: 10, 
-                maxScore: 10,
+                maxScore: 100,
                 order: prev.length 
             }
         ]);
@@ -136,7 +136,7 @@ const HomePage = () => {
             const stageConfigs = stages.map((s, idx) => ({
                 name: s.name.trim(),
                 weight: s.weight,
-                maxScore: s.maxScore || 10,
+                maxScore: 100,
                 order: idx
             }));
             
@@ -153,8 +153,8 @@ const HomePage = () => {
                 nickname.trim()
             );
             
-            // Store user info in session
-            sessionStorage.setItem(`competition_${competition.id}_user`, JSON.stringify(user));
+            // Store user info in session (use _participant key to match CompetitionPage)
+            sessionStorage.setItem(`competition_${competition.id}_participant`, user.id);
             
             // Redirect to competition page
             navigate(`/c/${competition.id}`);

@@ -37,10 +37,10 @@ router.post('/', (req, res) => {
             return res.status(404).json({ error: 'Stage not found' });
         }
         
-        // Validate score range
-        if (numericScore < 0 || numericScore > stage.max_score) {
+        // Validate score range (hardcoded max 100)
+        if (numericScore < 0 || numericScore > 100) {
             return res.status(400).json({ 
-                error: `Score must be between 0 and ${stage.max_score}` 
+                error: 'Score must be between 0 and 100'
             });
         }
         
@@ -110,7 +110,7 @@ router.post('/', (req, res) => {
 router.get('/', (req, res) => {
     try {
         const db = req.db;
-        const { stageId, voterId, targetId } = req.query;
+        const { stageId, voterId, userId, targetId, competitionId } = req.query;
         
         let query = 'SELECT * FROM votes WHERE 1=1';
         const params = [];
@@ -120,14 +120,22 @@ router.get('/', (req, res) => {
             params.push(stageId);
         }
         
-        if (voterId) {
+        // Support both voterId and userId (userId is used by frontend)
+        const voter = voterId || userId;
+        if (voter) {
             query += ' AND voter_id = ?';
-            params.push(voterId);
+            params.push(voter);
         }
         
         if (targetId) {
             query += ' AND target_id = ?';
             params.push(targetId);
+        }
+        
+        // Filter by competition - need to join with stages table
+        if (competitionId) {
+            query += ' AND stage_id IN (SELECT id FROM stages WHERE competition_id = ?)';
+            params.push(competitionId);
         }
         
         query += ' ORDER BY created_at DESC';

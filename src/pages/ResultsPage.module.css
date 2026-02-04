@@ -313,6 +313,41 @@
     font-style: italic;
 }
 
+/* Individual Vote Details */
+.voteDetails {
+    margin: 4px 0 12px 0;
+    padding: 8px 12px;
+    background: white;
+    border-radius: 6px;
+    border-left: 3px solid #4299e1;
+}
+
+.voteDetailItem {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.85rem;
+    border-bottom: 1px dotted #e2e8f0;
+}
+
+.voteDetailItem:last-child {
+    border-bottom: none;
+}
+
+.voteDetailVoter {
+    color: #4a5568;
+    font-weight: 500;
+}
+
+.voteDetailScore {
+    color: #2d3748;
+    font-weight: 600;
+    background: #edf2f7;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
 /* Info Section */
 .infoSection {
     display: grid;

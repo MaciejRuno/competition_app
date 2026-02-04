@@ -48,9 +48,12 @@ router.get('/competition/:competitionId', (req, res) => {
         // Calculate scores for each user
         const userScores = users.map(user => {
             const stageScores = stages.map(stage => {
-                // Get all votes for this user in this stage
+                // Get all votes for this user in this stage with voter details
                 const votes = db.prepare(`
-                    SELECT score FROM votes WHERE stage_id = ? AND target_id = ?
+                    SELECT v.score, v.voter_id, u.nickname as voter_nickname
+                    FROM votes v
+                    JOIN users u ON v.voter_id = u.id
+                    WHERE v.stage_id = ? AND v.target_id = ?
                 `).all(stage.id, user.id);
                 
                 // Calculate average score
@@ -72,6 +75,11 @@ router.get('/competition/:competitionId', (req, res) => {
                     averageScore: Number(averageScore.toFixed(2)),
                     weightedScore: Number(weightedScore.toFixed(2)),
                     weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
+                    votes: votes.map(v => ({
+                        voterId: v.voter_id,
+                        voterNickname: v.voter_nickname,
+                        score: v.score
+                    }))
                 };
             });
             

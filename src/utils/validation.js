@@ -29,7 +29,7 @@ export function isValidNickname(nickname) {
  * @param {number} max - Maximum allowed score
  * @returns {boolean} True if valid score
  */
-export function isValidScore(score, min = 0, max = 10) {
+export function isValidScore(score, min = 0, max = 100) {
   return typeof score === 'number' && score >= min && score <= max;
 }
 
@@ -169,8 +169,8 @@ export function validateVoteData(vote) {
 
   if (typeof vote.score !== 'number') {
     errors.push('Score must be a number');
-  } else if (!isValidScore(vote.score, 0, 10)) {
-    errors.push('Score must be between 0-10');
+  } else if (!isValidScore(vote.score, 0, 100)) {
+    errors.push('Score must be between 0-100');
   }
 
   return {

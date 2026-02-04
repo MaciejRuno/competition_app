@@ -13,7 +13,7 @@ export interface StageConfig {
    * or positive (1 to 100) for bonus stages.
    */
   weight: number;
-  maxScore: number;
+  maxScore: 100; // Hardcoded max score
   order?: number;
   isOpen?: boolean;
 }

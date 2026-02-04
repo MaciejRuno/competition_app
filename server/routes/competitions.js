@@ -102,7 +102,7 @@ router.post('/', (req, res) => {
                 competitionId,
                 stage.name.trim(),
                 stage.weight ?? 1.0,
-                stage.maxScore ?? 10
+                100
             );
         }
         
