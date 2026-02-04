@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import PropTypes from 'prop-types';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -20,7 +20,7 @@ import IconButton from '@mui/material/IconButton';
  * @param {Function} props.onChange - Change handler
  * @param {Function} props.onBlur - Blur handler
  * @param {Function} props.onFocus - Focus handler
- * @param {string} props.className - Additional CSS classes
+ * @param {string} props.className - Additional CSS classes for the input element
  * @param {React.ReactNode} props.icon - Left icon element
  * @param {React.ReactNode} props.iconRight - Right icon element
  * @param {number} props.min - Minimum value
@@ -64,6 +64,7 @@ const Input = ({
     const [internalValue, setInternalValue] = useState(defaultValue);
     const [isFocused, setIsFocused] = useState(false);
     const [isInvalid, setIsInvalid] = useState(false);
+    const inputId = useId();
 
     const isControlled = controlledValue !== undefined;
     const value = isControlled ? controlledValue : internalValue;
@@ -113,7 +114,8 @@ const Input = ({
         }
     };
 
-    const inputProps = {};
+    // Build input props (HTML attributes on the input element itself)
+    const inputProps = { className: `input__field ${className}`.trim() };
     if (min !== null) inputProps.min = min;
     if (max !== null) inputProps.max = max;
     if (step !== null) inputProps.step = step;
@@ -123,11 +125,12 @@ const Input = ({
 
     return (
         <TextField
+            id={inputId}
             name={name}
             type={type}
             value={value}
             placeholder={placeholder}
-            label={label}
+            label={label || undefined}
             required={required}
             disabled={disabled}
             onChange={handleChange}
@@ -136,12 +139,12 @@ const Input = ({
             fullWidth={fullWidth}
             error={displayError}
             helperText={displayError ? errorMessage : helperText}
-            className={className}
+            className="input-wrapper"
             multiline={multiline}
             rows={multiline ? rows : undefined}
             maxRows={multiline ? maxRows : undefined}
+            inputProps={inputProps}
             InputProps={{
-                ...inputProps,
                 startAdornment: icon ? (
                     <InputAdornment position="start">
                         {typeof icon === 'string' ? icon : icon}
@@ -158,6 +161,9 @@ const Input = ({
                         )}
                     </InputAdornment>
                 ) : undefined,
+            }}
+            InputLabelProps={{
+                className: required ? 'input__label--required' : undefined,
             }}
             variant="outlined"
             size="medium"

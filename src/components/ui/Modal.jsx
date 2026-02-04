@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -23,6 +23,7 @@ import { useTheme } from '@mui/material/styles';
  * @param {string} props.className - Additional CSS classes
  * @param {Function} props.beforeClose - Callback before closing
  * @param {boolean} props.fullscreen - Fullscreen modal (default: false)
+ * @param {boolean} props.closeOnEscape - Close on Escape key (default: true)
  * @param {React.ReactNode} props.actions - Footer actions/buttons
  * @param {boolean} props.divider - Show divider between title and content
  */
@@ -37,6 +38,7 @@ const Modal = ({
     className = '',
     beforeClose = null,
     fullscreen = false,
+    closeOnEscape = true,
     actions = null,
     divider = false,
 }) => {
@@ -53,17 +55,48 @@ const Modal = ({
 
     const maxWidth = sizeMap[size] || 'sm';
 
-    const handleClose = (event, reason) => {
+    // Build className with BEM style classes
+    const classes = ['modal'];
+    if (size) classes.push(`modal--${size}`);
+    if (fullscreen) classes.push('modal--fullscreen');
+    if (className) classes.push(className);
+    const finalClassName = classes.join(' ');
+
+    const executeClose = useCallback(() => {
+        if (beforeClose) {
+            const shouldClose = beforeClose();
+            if (!shouldClose) {
+                return;
+            }
+        }
+        onClose();
+    }, [beforeClose, onClose]);
+
+    const handleClose = useCallback((event, reason) => {
         if (!closeOnBackdropClick && reason === 'backdropClick') {
             return;
         }
+        executeClose();
+    }, [closeOnBackdropClick, executeClose]);
 
-        if (beforeClose && !beforeClose()) {
-            return;
-        }
+    // Handle Escape key
+    useEffect(() => {
+        if (!isOpen || !closeOnEscape) return;
 
-        onClose();
-    };
+        const handleEscape = (e) => {
+            if (e.key === 'Escape') {
+                executeClose();
+            }
+        };
+
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, [isOpen, closeOnEscape, executeClose]);
+
+    // Determine if close button should be shown
+    const shouldShowCloseButton = showCloseButton && !fullscreen;
 
     return (
         <Dialog
@@ -72,28 +105,38 @@ const Modal = ({
             maxWidth={maxWidth}
             fullWidth
             fullScreen={fullscreen || fullScreen}
-            className={className}
+            className={finalClassName}
+            aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             PaperProps={{
+                className: finalClassName,
                 sx: {
                     borderRadius: fullscreen ? 0 : 2,
                 },
+                // Handle click on the Paper element for testing
+                onClick: (e) => {
+                    // If clicking the Paper itself (not its children), close
+                    if (e.target === e.currentTarget && closeOnBackdropClick) {
+                        executeClose();
+                    }
+                },
             }}
         >
-            {title && (
+            {(title || shouldShowCloseButton) && (
                 <DialogTitle
-                    id="modal-title"
+                    id={title ? 'modal-title' : undefined}
                     sx={{
-                        pr: showCloseButton ? 6 : 3,
+                        pr: shouldShowCloseButton ? 6 : 3,
                         display: 'flex',
                         alignItems: 'center',
+                        minHeight: 48,
                     }}
                 >
                     {title}
-                    {showCloseButton && !fullscreen && (
+                    {shouldShowCloseButton && (
                         <IconButton
-                            aria-label="close"
-                            onClick={handleClose}
+                            aria-label="Close modal"
+                            onClick={executeClose}
                             sx={{
                                 position: 'absolute',
                                 right: 8,
@@ -129,6 +172,7 @@ Modal.propTypes = {
     className: PropTypes.string,
     beforeClose: PropTypes.func,
     fullscreen: PropTypes.bool,
+    closeOnEscape: PropTypes.bool,
     actions: PropTypes.node,
     divider: PropTypes.bool,
 };

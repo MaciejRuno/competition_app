@@ -7,9 +7,13 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import MenuIcon from '@mui/icons-material/Menu';
+import CloseIcon from '@mui/icons-material/Close';
 import Box from '@mui/material/Box';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
+import Drawer from '@mui/material/Drawer';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -25,17 +29,17 @@ const Header = ({
     logo = 'Scoring App',
     className = ''
 }) => {
-    const [mobileMenuAnchor, setMobileMenuAnchor] = useState(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const location = useLocation();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-    const handleMobileMenuOpen = (event) => {
-        setMobileMenuAnchor(event.currentTarget);
+    const handleMobileMenuToggle = () => {
+        setMobileMenuOpen(!mobileMenuOpen);
     };
 
     const handleMobileMenuClose = () => {
-        setMobileMenuAnchor(null);
+        setMobileMenuOpen(false);
     };
 
     const isActive = (path) => location.pathname === path;
@@ -76,6 +80,7 @@ const Header = ({
                             component={Link}
                             to={link.path}
                             color="inherit"
+                            className={isActive(link.path) ? 'header__nav--active' : ''}
                             sx={{
                                 fontWeight: isActive(link.path) ? 600 : 400,
                                 borderBottom: isActive(link.path) ? 2 : 0,
@@ -91,41 +96,42 @@ const Header = ({
                 {/* Mobile Menu Button */}
                 <IconButton
                     color="inherit"
-                    aria-label="open menu"
+                    aria-label="Toggle navigation menu"
+                    aria-expanded={mobileMenuOpen}
                     edge="end"
-                    onClick={handleMobileMenuOpen}
+                    onClick={handleMobileMenuToggle}
                     sx={{ display: { sm: 'none' } }}
                 >
-                    <MenuIcon />
+                    {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
                 </IconButton>
 
-                {/* Mobile Navigation Menu */}
-                <Menu
-                    anchorEl={mobileMenuAnchor}
-                    open={Boolean(mobileMenuAnchor)}
+                {/* Mobile Navigation Drawer */}
+                <Drawer
+                    anchor="right"
+                    open={mobileMenuOpen}
                     onClose={handleMobileMenuClose}
-                    anchorOrigin={{
-                        vertical: 'bottom',
-                        horizontal: 'right',
-                    }}
-                    transformOrigin={{
-                        vertical: 'top',
-                        horizontal: 'right',
-                    }}
                     sx={{ display: { sm: 'none' } }}
                 >
-                    {navLinks.map((link) => (
-                        <MenuItem
-                            key={link.path}
-                            component={Link}
-                            to={link.path}
-                            onClick={handleMobileMenuClose}
-                            selected={isActive(link.path)}
-                        >
-                            {link.label}
-                        </MenuItem>
-                    ))}
-                </Menu>
+                    <Box
+                        sx={{ width: 250 }}
+                        role="presentation"
+                    >
+                        <List>
+                            {navLinks.map((link) => (
+                                <ListItem key={link.path} disablePadding>
+                                    <ListItemButton
+                                        component={Link}
+                                        to={link.path}
+                                        onClick={handleMobileMenuClose}
+                                        selected={isActive(link.path)}
+                                    >
+                                        <ListItemText primary={link.label} />
+                                    </ListItemButton>
+                                </ListItem>
+                            ))}
+                        </List>
+                    </Box>
+                </Drawer>
             </Toolbar>
         </AppBar>
     );

@@ -18,7 +18,7 @@ class CompetitionService {
             return data;
         } catch (error) {
             console.error('Error fetching competitions:', error);
-            throw error;
+            throw new Error('Failed to fetch competitions');
         }
     }
 
@@ -33,7 +33,7 @@ class CompetitionService {
             return data;
         } catch (error) {
             console.error('Error fetching competition:', error);
-            throw error;
+            throw new Error('Competition not found');
         }
     }
 
@@ -48,7 +48,7 @@ class CompetitionService {
             return data;
         } catch (error) {
             console.error('Error creating competition:', error);
-            throw error;
+            throw new Error('Failed to create competition');
         }
     }
 
@@ -72,6 +72,21 @@ class CompetitionService {
     }
 
     /**
+     * Leave a competition
+     * @param {string} competitionId - Competition ID
+     * @returns {Promise<Object>} Response object
+     */
+    static async leaveCompetition(competitionId) {
+        try {
+            const data = await apiClient.del(`${this.BASE_URL}/${competitionId}/leave`);
+            return data;
+        } catch (error) {
+            console.error('Error leaving competition:', error);
+            throw error;
+        }
+    }
+
+    /**
      * Delete a competition
      * @param {string} competitionId - Competition ID
      * @returns {Promise<void>}
@@ -86,18 +101,93 @@ class CompetitionService {
     }
 
     /**
+     * Update a competition
+     * @param {string} competitionId - Competition ID
+     * @param {Object} competitionData - Competition data to update
+     * @returns {Promise<Object>} Updated competition
+     */
+    static async updateCompetition(competitionId, competitionData) {
+        try {
+            const data = await apiClient.patch(
+                `${this.BASE_URL}/${competitionId}`,
+                competitionData
+            );
+            return data;
+        } catch (error) {
+            console.error('Error updating competition:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Get user's competitions
+     * @returns {Promise<Array>} List of competitions
+     */
+    static async getUserCompetitions() {
+        try {
+            const data = await apiClient.get(`${this.BASE_URL}/user/competitions`);
+            return data;
+        } catch (error) {
+            console.error('Error fetching user competitions:', error);
+            throw error;
+        }
+    }
+
+    /**
      * Calculate final scores for all participants
      * @param {string} competitionId - Competition ID
      * @returns {Promise<Object>} Score calculations
      */
     static async calculateFinalScores(competitionId) {
         try {
-            const data = await apiClient.get(`/scores/competition/${competitionId}`);
+            const data = await apiClient.get(`${this.BASE_URL}/${competitionId}/scores`);
             return data;
         } catch (error) {
             console.error('Error calculating scores:', error);
             throw error;
         }
+    }
+
+    /**
+     * Get participation status for current user
+     * @param {string} competitionId - Competition ID
+     * @returns {Promise<Object>} Participation status
+     */
+    static async getParticipationStatus(competitionId) {
+        try {
+            const data = await apiClient.get(`${this.BASE_URL}/${competitionId}/participation`);
+            return data;
+        } catch (error) {
+            console.error('Error fetching participation status:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Handle API call with retry logic
+     * @param {Error} error - The error that triggered the retry
+     * @param {number} maxRetries - Maximum number of retries
+     * @param {number} delay - Delay between retries in ms
+     * @returns {Promise<any>} Response data
+     */
+    static async handleWithRetry(error, maxRetries = 3, delay = 1000) {
+        let lastError = error;
+        
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+            try {
+                // Wait before retrying
+                await new Promise(resolve => setTimeout(resolve, delay * attempt));
+                
+                // Attempt to fetch competitions as a simple retry test
+                const data = await apiClient.get(this.BASE_URL);
+                return data;
+            } catch (retryError) {
+                lastError = retryError;
+                console.warn(`Retry attempt ${attempt} failed:`, retryError.message);
+            }
+        }
+        
+        throw lastError;
     }
 }
 

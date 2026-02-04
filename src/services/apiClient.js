@@ -14,7 +14,8 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 async function handleResponse(response) {
     if (!response.ok) {
         const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(error.error || `HTTP ${response.status}: ${response.statusText}`);
+        const message = error.error || error.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(message);
     }
     
     // Handle 204 No Content

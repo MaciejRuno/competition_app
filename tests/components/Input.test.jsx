@@ -11,7 +11,7 @@ describe('Input', () => {
 
     it('renders input with label', () => {
         render(<Input name="testInput" label="Test Label" />);
-        expect(screen.getByText('Test Label')).toBeInTheDocument();
+        expect(screen.getByLabelText('Test Label')).toBeInTheDocument();
     });
 
     it('renders input with placeholder', () => {

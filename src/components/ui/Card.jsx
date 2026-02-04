@@ -48,9 +48,15 @@ const Card = ({
     onClick = null,
     sx = {},
 }) => {
+    // Build className with BEM style classes
+    const classes = ['card'];
+    if (hoverable) classes.push('card--hover');
+    if (className) classes.push(className);
+    const finalClassName = classes.join(' ');
+
     return (
         <StyledCard
-            className={className}
+            className={finalClassName}
             hoverable={hoverable}
             onClick={onClick}
             sx={{
@@ -71,7 +77,7 @@ const Card = ({
                 <CardHeader
                     title={title}
                     subheader={subheader}
-                    titleTypographyProps={{ variant: 'h6' }}
+                    titleTypographyProps={{ variant: 'h6', component: 'h2' }}
                 />
             )}
             <CardContent>

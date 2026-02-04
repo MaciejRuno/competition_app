@@ -40,12 +40,19 @@ export function getWeightColor(weight) {
 
 /**
  * Calculate the normalized stage weights (handles negative weights)
- * Returns the raw weights since negative weights are intentional (penalties)
+ * Normalizes weights to sum to 1.0 (100%)
  * @param {Object[]} stages - Array of stage objects with weight property
- * @returns {Map<string, number>} Map of stageId to weight
+ * @returns {Map<string, number>} Map of stageId to normalized weight (0-1)
  */
 function calculateNormalizedWeights(stages) {
-    return new Map(stages.map(s => [s.id, s.weight || 0]));
+    const totalWeight = stages.reduce((sum, s) => sum + Math.abs(s.weight || 0), 0);
+    if (totalWeight === 0) {
+        return new Map(stages.map(s => [s.id, 0]));
+    }
+    return new Map(stages.map(s => {
+        const rawWeight = s.weight || 0;
+        return [s.id, rawWeight / totalWeight];
+    }));
 }
 
 /**

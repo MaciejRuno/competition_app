@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
-import Divider from '@mui/material/Divider';
 import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 
@@ -27,6 +26,7 @@ const Footer = ({
     return (
         <Box
             component="footer"
+            role="contentinfo"
             className={className}
             sx={{
                 py: 3,
@@ -52,34 +52,43 @@ const Footer = ({
                         <Stack
                             direction="row"
                             spacing={2}
-                            divider={<Divider orientation="vertical" flexItem />}
                             alignItems="center"
                         >
                             {links.map((link, index) => (
-                                <Link
-                                    key={index}
-                                    href={link.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    variant="body2"
-                                    color="text.secondary"
-                                    sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 0.5,
-                                        textDecoration: 'none',
-                                        '&:hover': {
-                                            textDecoration: 'underline',
-                                        },
-                                    }}
-                                >
-                                    {link.icon && (
-                                        <Box component="span" sx={{ display: 'flex' }}>
-                                            {link.icon}
-                                        </Box>
+                                <React.Fragment key={index}>
+                                    {index > 0 && (
+                                        <Typography
+                                            component="span"
+                                            variant="body2"
+                                            color="text.secondary"
+                                        >
+                                            •
+                                        </Typography>
                                     )}
-                                    {link.name}
-                                </Link>
+                                    <Link
+                                        href={link.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        variant="body2"
+                                        color="text.secondary"
+                                        sx={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 0.5,
+                                            textDecoration: 'none',
+                                            '&:hover': {
+                                                textDecoration: 'underline',
+                                            },
+                                        }}
+                                    >
+                                        {link.icon && (
+                                            <Box component="span" sx={{ display: 'flex' }}>
+                                                {link.icon}
+                                            </Box>
+                                        )}
+                                        {link.name}
+                                    </Link>
+                                </React.Fragment>
                             ))}
                         </Stack>
                     )}

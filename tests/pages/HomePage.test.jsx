@@ -10,6 +10,20 @@ vi.mock('@/services/storageService', () => ({
     saveCompetition: vi.fn()
 }));
 
+// Mock the WeightSlider component
+vi.mock('@/components/ui/WeightSlider', () => ({
+    default: function MockWeightSlider({ value, onChange }) {
+        return React.createElement('input', {
+            type: 'range',
+            value: value || 0,
+            onChange: (e) => onChange && onChange(Number(e.target.value)),
+            'data-testid': 'weight-slider',
+            min: -100,
+            max: 100
+        });
+    }
+}));
+
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
     const actual = await vi.importActual('react-router-dom');

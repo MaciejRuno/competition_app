@@ -43,6 +43,13 @@ const Button = ({
     const muiConfig = variantMap[variant] || variantMap.primary;
     const finalColor = color !== 'primary' ? color : muiConfig.color;
 
+    // Build className with BEM style classes for testing
+    const classes = ['btn', `btn--${variant}`];
+    if (disabled) classes.push('btn--disabled');
+    if (loading) classes.push('btn--loading');
+    if (className) classes.push(className);
+    const finalClassName = classes.join(' ');
+
     const handleClick = (e) => {
         if (!disabled && !loading && onClick) {
             onClick(e);
@@ -57,7 +64,7 @@ const Button = ({
             disabled={disabled || loading}
             onClick={handleClick}
             size={size}
-            className={className}
+            className={finalClassName}
             startIcon={icon && !loading ? icon : null}
             aria-label={loading ? 'Loading...' : typeof children === 'string' ? children : undefined}
             sx={{
