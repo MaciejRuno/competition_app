@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -9,6 +9,11 @@ import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
 import Slider from '@mui/material/Slider';
 import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
+import Grid from '@mui/material/Grid';
+import PeopleIcon from '@mui/icons-material/People';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -18,13 +23,13 @@ import CompetitionService from '@/services/competitionService';
 import { generateId } from '@/services/storageService';
 
 /**
- * Home Page - Create Competition
- * Allows users to create a new competition with multiple weighted stages
- * Supports negative weights for penalty stages
+ * Home Page - Create Competition and Browse Joinable Competitions
+ * Allows users to create a new competition or join existing ones
  */
 const HomePage = () => {
     const navigate = useNavigate();
     
+    // Create competition state
     const [nickname, setNickname] = useState('');
     const [competitionName, setCompetitionName] = useState('');
     const [guestWeight, setGuestWeight] = useState(0.5);
@@ -34,6 +39,78 @@ const HomePage = () => {
     ]);
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // Competitions list state
+    const [competitions, setCompetitions] = useState([]);
+    const [isLoadingCompetitions, setIsLoadingCompetitions] = useState(true);
+    const [joinNickname, setJoinNickname] = useState('');
+    const [joiningId, setJoiningId] = useState(null);
+    const [joinErrors, setJoinErrors] = useState({});
+
+    // Fetch competitions on mount
+    useEffect(() => {
+        fetchCompetitions();
+    }, []);
+
+    const fetchCompetitions = async () => {
+        try {
+            setIsLoadingCompetitions(true);
+            const data = await CompetitionService.getCompetitions();
+            setCompetitions(data);
+        } catch (error) {
+            console.error('Failed to fetch competitions:', error);
+        } finally {
+            setIsLoadingCompetitions(false);
+        }
+    };
+
+    const handleJoinCompetition = async (competitionId, nickname) => {
+        const trimmedNickname = nickname.trim();
+        
+        // Validate nickname
+        if (!trimmedNickname) {
+            setJoinErrors({ [competitionId]: 'Nickname is required' });
+            return;
+        }
+        if (trimmedNickname.length < 2) {
+            setJoinErrors({ [competitionId]: 'Nickname must be at least 2 characters' });
+            return;
+        }
+        if (trimmedNickname.length > 30) {
+            setJoinErrors({ [competitionId]: 'Nickname must be less than 30 characters' });
+            return;
+        }
+        
+        setJoiningId(competitionId);
+        setJoinErrors({});
+        
+        try {
+            const user = await CompetitionService.joinCompetition(
+                competitionId,
+                trimmedNickname
+            );
+            
+            // Store user info in session
+            sessionStorage.setItem(`competition_${competitionId}_participant`, user.id);
+            
+            // Redirect to competition page
+            navigate(`/c/${competitionId}`);
+        } catch (error) {
+            console.error('Failed to join competition:', error);
+            setJoinErrors({ [competitionId]: 'Failed to join. Please try again.' });
+        } finally {
+            setJoiningId(null);
+        }
+    };
+
+    const formatDate = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            year: 'numeric' 
+        });
+    };
 
     const handleNicknameChange = (name, value) => {
         setNickname(value);
@@ -178,20 +255,111 @@ const HomePage = () => {
     };
 
     return (
-        <Box sx={{ maxWidth: 800, mx: 'auto', py: 4 }}>
+        <Box sx={{ maxWidth: 1000, mx: 'auto', py: 4 }}>
+            {/* Competitions List Section */}
+            <Box sx={{ mb: 6 }}>
+                <Typography variant="h4" component="h1" gutterBottom>
+                    Join a Competition
+                </Typography>
+                <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+                    Browse existing competitions and join with your nickname
+                </Typography>
+                
+                {isLoadingCompetitions ? (
+                    <Typography color="text.secondary">Loading competitions...</Typography>
+                ) : competitions.length === 0 ? (
+                    <Paper sx={{ p: 4, textAlign: 'center', bgcolor: 'background.default' }}>
+                        <Typography variant="h6" color="text.secondary" gutterBottom>
+                            No competitions yet
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            Create one below to get started!
+                        </Typography>
+                    </Paper>
+                ) : (
+                    <Grid container spacing={2}>
+                        {competitions.map((competition) => (
+                            <Grid item xs={12} md={6} key={competition.id}>
+                                <Paper 
+                                    elevation={1}
+                                    sx={{ 
+                                        p: 3,
+                                        transition: 'box-shadow 0.2s',
+                                        '&:hover': { boxShadow: 3 }
+                                    }}
+                                >
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                                        <Box>
+                                            <Typography variant="h6" component="h3" gutterBottom>
+                                                {competition.name}
+                                            </Typography>
+                                            <Box sx={{ display: 'flex', gap: 2, color: 'text.secondary', fontSize: '0.875rem' }}>
+                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                    <PeopleIcon fontSize="small" />
+                                                    <span>{competition.user_count || 0} participants</span>
+                                                </Box>
+                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                    <EmojiEventsIcon fontSize="small" />
+                                                    <span>{competition.stage_count || 0} stages</span>
+                                                </Box>
+                                            </Box>
+                                            <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+                                                Created {formatDate(competition.created_at)}
+                                            </Typography>
+                                        </Box>
+                                    </Box>
+                                    
+                                    <Box sx={{ display: 'flex', gap: 1, mt: 2 }}>
+                                        <Input
+                                            name={`join-nickname-${competition.id}`}
+                                            placeholder="Your nickname"
+                                            value={joinNickname}
+                                            onChange={(name, value) => setJoinNickname(value)}
+                                            size="small"
+                                            fullWidth
+                                            showError={!!joinErrors[competition.id]}
+                                            errorMessage={joinErrors[competition.id]}
+                                            disabled={joiningId === competition.id}
+                                            onKeyPress={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    handleJoinCompetition(competition.id, joinNickname);
+                                                }
+                                            }}
+                                        />
+                                        <Button
+                                            variant="primary"
+                                            onClick={() => handleJoinCompetition(competition.id, joinNickname)}
+                                            loading={joiningId === competition.id}
+                                            disabled={!joinNickname.trim()}
+                                            sx={{ minWidth: 100 }}
+                                            endIcon={<ArrowForwardIcon />}
+                                        >
+                                            Join
+                                        </Button>
+                                    </Box>
+                                </Paper>
+                            </Grid>
+                        ))}
+                    </Grid>
+                )}
+            </Box>
+
+            <Divider sx={{ my: 4 }} />
+
+            {/* Create Competition Section */}
             <Box sx={{ textAlign: 'center', mb: 4 }}>
-                <Typography variant="h3" component="h1" gutterBottom>
+                <Typography variant="h4" component="h2" gutterBottom>
                     Create a Competition
                 </Typography>
                 <Typography variant="body1" color="text.secondary">
-                    Set up your scoring event with multiple weighted stages
+                    Set up your own scoring event with multiple weighted stages
                 </Typography>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
                     Use positive weights for bonus stages and negative weights for penalty stages
                 </Typography>
             </Box>
 
-            <Card>
+            <Card sx={{ maxWidth: 800, mx: 'auto' }}>
                 <Box component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
                     <Stack spacing={3}>
                         {/* Creator Nickname */}
