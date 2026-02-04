@@ -319,12 +319,15 @@ router.post('/:id/matches/:matchId/result', (req, res) => {
             return res.status(404).json({ error: 'Match not found' });
         }
         
+        // Determine status - use client-provided status or default to 'completed'
+        const status = req.body.status || 'completed';
+        
         // Update match result
         db.prepare(`
             UPDATE matches 
-            SET score_a = ?, score_b = ?, winner = ?, status = 'completed', updated_at = CURRENT_TIMESTAMP
+            SET score_a = ?, score_b = ?, winner = ?, status = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        `).run(scoreA, scoreB, winner, matchId);
+        `).run(scoreA, scoreB, winner, status, matchId);
         
         // Advance winner to next match if applicable
         if (match.next_match_id && winner && winner !== 'tie') {

@@ -42,6 +42,8 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
     
     const isCompleted = match.status === 'completed';
     const isPending = match.status === 'pending';
+    const isInProgress = match.status === 'in_progress';
+    const isEditable = isPending || isInProgress;
     const isBye = match.isBye;
     
     // Determine winner for styling
@@ -52,19 +54,19 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
     // Handle clicking on a participant (for quick win recording)
     const handleParticipantClick = (e, participant) => {
         e.stopPropagation();
-        if (canEdit && isPending && !isBye && onParticipantClick) {
+        if (canEdit && isEditable && !isBye && onParticipantClick) {
             onParticipantClick(match, participant);
         }
     };
     
     return (
         <Tooltip 
-            title={isBye ? 'Bye - automatic advancement' : (canEdit && isPending ? 'Click match or player to record result' : '')}
+            title={isBye ? 'Bye - automatic advancement' : (canEdit && isEditable ? 'Click match or player to record result' : '')}
             arrow
-            disableHoverListener={!canEdit || !isPending || isBye}
+            disableHoverListener={!canEdit || !isEditable || isBye}
         >
             <Box
-                onClick={() => canEdit && isPending && !isBye && onClick?.(match)}
+                onClick={() => canEdit && isEditable && !isBye && onClick?.(match)}
                 sx={{
                     minWidth: 160,
                     bgcolor: 'background.paper',
@@ -72,10 +74,10 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                     border: 1,
                     borderColor: isBye ? 'success.light' : (isCompleted ? 'success.main' : 'divider'),
                     overflow: 'hidden',
-                    cursor: canEdit && isPending && !isBye ? 'pointer' : 'default',
-                    opacity: isPending && !isBye ? 0.9 : 1,
+                    cursor: canEdit && isEditable && !isBye ? 'pointer' : 'default',
+                    opacity: isEditable && !isBye ? 0.9 : 1,
                     transition: 'all 0.2s',
-                    '&:hover': canEdit && isPending && !isBye ? {
+                    '&:hover': canEdit && isEditable && !isBye ? {
                         borderColor: 'primary.main',
                         boxShadow: 1
                     } : {}
@@ -112,8 +114,8 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        cursor: canEdit && isPending && !isBye ? 'pointer' : 'default',
-                        '&:hover': canEdit && isPending && !isBye ? {
+                        cursor: canEdit && isEditable && !isBye ? 'pointer' : 'default',
+                        '&:hover': canEdit && isEditable && !isBye ? {
                             bgcolor: 'action.hover'
                         } : {}
                     }}
@@ -132,13 +134,13 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                                 (Guest)
                             </Typography>
                         )}
-                        {canEdit && isPending && !isBye && (
+                        {canEdit && isEditable && !isBye && (
                             <Typography component="span" variant="caption" color="primary" sx={{ ml: 0.5 }}>
                                 (+)
                             </Typography>
                         )}
                     </Typography>
-                    {isCompleted && (
+                    {(isCompleted || isEditable) && (
                         <Typography variant="body2" fontWeight={600}>
                             {match.scoreA}
                         </Typography>
@@ -155,8 +157,8 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        cursor: canEdit && isPending && !isBye ? 'pointer' : 'default',
-                        '&:hover': canEdit && isPending && !isBye ? {
+                        cursor: canEdit && isEditable && !isBye ? 'pointer' : 'default',
+                        '&:hover': canEdit && isEditable && !isBye ? {
                             bgcolor: 'action.hover'
                         } : {}
                     }}
@@ -175,13 +177,13 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                                 (Guest)
                             </Typography>
                         )}
-                        {canEdit && isPending && !isBye && (
+                        {canEdit && isEditable && !isBye && (
                             <Typography component="span" variant="caption" color="primary" sx={{ ml: 0.5 }}>
                                 (+)
                             </Typography>
                         )}
                     </Typography>
-                    {isCompleted && (
+                    {(isCompleted || isEditable) && (
                         <Typography variant="body2" fontWeight={600}>
                             {match.scoreB}
                         </Typography>
