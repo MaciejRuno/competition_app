@@ -37,6 +37,7 @@ function createTables(db) {
             name TEXT NOT NULL,
             description TEXT,
             created_by TEXT,
+            guest_weight REAL DEFAULT 0.5,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
@@ -48,6 +49,7 @@ function createTables(db) {
             id TEXT PRIMARY KEY,
             competition_id TEXT NOT NULL,
             nickname TEXT NOT NULL,
+            is_guest INTEGER DEFAULT 0,
             joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE
         )
@@ -90,6 +92,20 @@ function createTables(db) {
         CREATE INDEX IF NOT EXISTS idx_votes_voter ON votes(voter_id);
         CREATE INDEX IF NOT EXISTS idx_votes_target ON votes(target_id);
     `);
+    
+    // Migration: Add is_guest column to existing databases
+    try {
+        db.exec(`ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 0`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Migration: Add guest_weight column to existing databases
+    try {
+        db.exec(`ALTER TABLE competitions ADD COLUMN guest_weight REAL DEFAULT 0.5`);
+    } catch {
+        // Column already exists, ignore error
+    }
 }
 
 // Export singleton instance

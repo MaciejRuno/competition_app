@@ -136,7 +136,26 @@ describe('CompetitionService', () => {
                 '/api/competitions/comp1/join',
                 expect.objectContaining({
                     method: 'POST',
-                    body: JSON.stringify({ nickname: 'testuser' })
+                    body: JSON.stringify({ nickname: 'testuser', isGuest: false })
+                })
+            );
+            expect(result).toEqual(mockResponse);
+        });
+
+        it('joins competition as guest', async () => {
+            const mockResponse = { userId: 'user1', competitionId: 'comp1', isGuest: true };
+            fetch.mockResolvedValueOnce({
+                ok: true,
+                json: async () => mockResponse
+            });
+
+            const result = await CompetitionService.joinCompetition('comp1', 'guestuser', true);
+            
+            expect(fetch).toHaveBeenCalledWith(
+                '/api/competitions/comp1/join',
+                expect.objectContaining({
+                    method: 'POST',
+                    body: JSON.stringify({ nickname: 'guestuser', isGuest: true })
                 })
             );
             expect(result).toEqual(mockResponse);

@@ -42,10 +42,16 @@ router.get('/:id', (req, res) => {
             return res.status(404).json({ error: 'Competition not found' });
         }
         
-        // Get users
-        const users = db.prepare(`
+        // Get users with isGuest and isParticipant flags
+        const usersRaw = db.prepare(`
             SELECT * FROM users WHERE competition_id = ? ORDER BY joined_at ASC
         `).all(id);
+        
+        const users = usersRaw.map(u => ({
+            ...u,
+            isGuest: u.is_guest === 1,
+            isParticipant: u.is_guest !== 1
+        }));
         
         // Get stages
         const stages = db.prepare(`
@@ -70,7 +76,7 @@ router.get('/:id', (req, res) => {
 router.post('/', (req, res) => {
     try {
         const db = req.db;
-        const { name, description, createdBy, stages: stageConfigs } = req.body;
+        const { name, description, createdBy, stages: stageConfigs, guestWeight } = req.body;
         
         // Validation
         if (!name || name.trim().length === 0) {
@@ -81,13 +87,19 @@ router.post('/', (req, res) => {
             return res.status(400).json({ error: 'At least one stage is required' });
         }
         
+        // Validate guestWeight if provided (must be between 0 and 1)
+        const finalGuestWeight = guestWeight !== undefined ? guestWeight : 0.5;
+        if (typeof finalGuestWeight !== 'number' || finalGuestWeight < 0 || finalGuestWeight > 1) {
+            return res.status(400).json({ error: 'Guest weight must be a number between 0 and 1' });
+        }
+        
         const competitionId = uuidv4();
         
         // Insert competition
         db.prepare(`
-            INSERT INTO competitions (id, name, description, created_by)
-            VALUES (?, ?, ?, ?)
-        `).run(competitionId, name.trim(), description?.trim() || null, createdBy || null);
+            INSERT INTO competitions (id, name, description, created_by, guest_weight)
+            VALUES (?, ?, ?, ?, ?)
+        `).run(competitionId, name.trim(), description?.trim() || null, createdBy || null, finalGuestWeight);
         
         // Insert stages
         const insertStage = db.prepare(`
@@ -123,20 +135,21 @@ router.post('/', (req, res) => {
 
 /**
  * POST /api/competitions/:id/join
- * Join a competition as a participant
+ * Join a competition as a participant or guest
  */
 router.post('/:id/join', (req, res) => {
     try {
         const db = req.db;
         const { id } = req.params;
-        const { nickname } = req.body;
+        const { nickname, isGuest } = req.body;
         
-        // Validation
-        if (!nickname || nickname.trim().length === 0) {
+        const trimmedNickname = nickname ? nickname.trim() : '';
+        const isGuestFlag = isGuest ? 1 : 0;
+        
+        // Validation - guests can have empty nicknames, participants need one
+        if (!isGuest && trimmedNickname.length === 0) {
             return res.status(400).json({ error: 'Nickname is required' });
         }
-        
-        const trimmedNickname = nickname.trim();
         
         // Check if competition exists
         const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
@@ -145,26 +158,38 @@ router.post('/:id/join', (req, res) => {
             return res.status(404).json({ error: 'Competition not found' });
         }
         
-        // Check if nickname is already taken in this competition
-        const existingUser = db.prepare(`
-            SELECT * FROM users WHERE competition_id = ? AND nickname = ?
-        `).get(id, trimmedNickname);
-        
-        if (existingUser) {
-            // Return existing user
-            return res.json(existingUser);
+        // For non-guests, check if nickname is already taken
+        if (!isGuest && trimmedNickname.length > 0) {
+            const existingUser = db.prepare(`
+                SELECT * FROM users WHERE competition_id = ? AND nickname = ? AND is_guest = 0
+            `).get(id, trimmedNickname);
+            
+            if (existingUser) {
+                // Return existing user
+                return res.json({ 
+                    ...existingUser, 
+                    isGuest: existingUser.is_guest === 1,
+                    isParticipant: existingUser.is_guest !== 1 
+                });
+            }
         }
         
-        // Create new user
+        // Create new user (guest or participant)
         const userId = uuidv4();
+        const finalNickname = trimmedNickname.length > 0 ? trimmedNickname : `Guest ${Math.floor(Math.random() * 10000)}`;
+        
         db.prepare(`
-            INSERT INTO users (id, competition_id, nickname)
-            VALUES (?, ?, ?)
-        `).run(userId, id, trimmedNickname);
+            INSERT INTO users (id, competition_id, nickname, is_guest)
+            VALUES (?, ?, ?, ?)
+        `).run(userId, id, finalNickname, isGuestFlag);
         
         const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
         
-        res.status(201).json(user);
+        res.status(201).json({ 
+            ...user, 
+            isGuest: user.is_guest === 1,
+            isParticipant: user.is_guest !== 1 
+        });
     } catch (error) {
         console.error('Error joining competition:', error);
         res.status(500).json({ error: 'Failed to join competition' });

@@ -40,9 +40,11 @@ const ResultsPage = () => {
             
             setCompetition(transformedData);
             
-            // Transform scores data to leaderboard format
+            // Transform scores data to leaderboard format (exclude guests)
             if (scoresData && scoresData.userScores) {
-                const board = scoresData.userScores.map((userScore, index) => ({
+                const board = scoresData.userScores
+                    .filter(userScore => !userScore.isGuest && userScore.isParticipant !== false)
+                    .map((userScore, index) => ({
                     participantId: userScore.userId,
                     nickname: userScore.nickname,
                     isGuest: false, // API doesn't track guest status for results

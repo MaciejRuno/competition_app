@@ -56,13 +56,14 @@ class CompetitionService {
      * Join an existing competition
      * @param {string} competitionId - Competition ID
      * @param {string} nickname - User nickname
+     * @param {boolean} isGuest - Whether joining as guest
      * @returns {Promise<Object>} User object
      */
-    static async joinCompetition(competitionId, nickname) {
+    static async joinCompetition(competitionId, nickname, isGuest = false) {
         try {
             const data = await apiClient.post(
                 `${this.BASE_URL}/${competitionId}/join`,
-                { nickname }
+                { nickname, isGuest }
             );
             return data;
         } catch (error) {

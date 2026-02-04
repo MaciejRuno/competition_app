@@ -9,7 +9,7 @@ import CompetitionService from '@/services/competitionService';
 import VoteService from '@/services/voteService';
 
 
-import { generateId } from '@/services/storageService';
+
 import { getVotingProgress } from '@/services/scoringService';
 
 import styles from './CompetitionPage.module.css';
@@ -131,32 +131,10 @@ const CompetitionPage = () => {
             return;
         }
         
-        // Guest joining is local-only; participant joining calls the API
-        if (asGuest) {
-            const newParticipantId = generateId();
-            const participant = {
-                id: newParticipantId,
-                nickname: null,
-                joinedAt: new Date(),
-                isGuest: true
-            };
-            
-            const updatedCompetition = {
-                ...competition,
-                participants: [...competition.participants, participant]
-            };
-            
-            setCompetition(updatedCompetition);
-            setCurrentParticipantId(newParticipantId);
-            sessionStorage.setItem(`competition_${id}_participant`, newParticipantId);
-            setShowJoinModal(false);
-            return;
-        }
-        
-        // Join as participant via API
+        // Join via API (both guests and participants)
         try {
             const nickname = joinNickname.trim();
-            const user = await CompetitionService.joinCompetition(id, nickname);
+            const user = await CompetitionService.joinCompetition(id, nickname, asGuest);
             
             // The server returns the user with a persistent ID
             setCurrentParticipantId(user.id);
@@ -185,6 +163,7 @@ const CompetitionPage = () => {
             }
             
             setShowJoinModal(false);
+            setJoinNickname(''); // Clear nickname for next time
         } catch (error) {
             console.error('Failed to join competition:', error);
             setJoinError('Failed to join. Please try again.');
@@ -208,6 +187,7 @@ const CompetitionPage = () => {
         const interval = setInterval(async () => {
             try {
                 const data = await CompetitionService.getCompetitionById(id);
+                
                 const transformedData = {
                     ...data,
                     participants: data.users || [],
@@ -295,17 +275,18 @@ const CompetitionPage = () => {
 
     // Get participant display name
     const getParticipantName = (participant) => {
-        if (participant.nickname) return participant.nickname;
-        const guestNumber = competition.participants
-            .filter(p => p.isGuest)
-            .findIndex(p => p.id === participant.id) + 1;
-        return `Guest #${guestNumber}`;
+        const baseName = participant.nickname || 'Guest';
+        // Show "NAME (Guest)" for guests, just "NAME" for participants
+        if (participant.isGuest || (participant.isParticipant !== undefined && !participant.isParticipant)) {
+            return `${baseName} (Guest)`;
+        }
+        return baseName;
     };
 
     // Check if current user is a guest
     const isCurrentUserGuest = () => {
         const participant = competition?.participants.find(p => p.id === currentParticipantId);
-        return participant?.isGuest || false;
+        return participant?.isGuest || participant?.isParticipant === false || false;
     };
 
     // Copy invite link to clipboard
@@ -350,7 +331,6 @@ const CompetitionPage = () => {
                         {currentParticipant && (
                             <span className={styles.youBadge}>
                                 You: {getParticipantName(currentParticipant)}
-                                {isCurrentUserGuest() && ' (Guest)'}
                             </span>
                         )}
                     </div>
@@ -408,13 +388,14 @@ const CompetitionPage = () => {
                         
                         {competition.participants
                             .filter(p => p.id !== currentParticipantId) // Don't show self in voting grid
+                            .filter(p => !p.isGuest && p.isParticipant !== false) // Don't show guests
                             .map(participant => (
                                 <div key={participant.id} className={styles.gridRow}>
                                     <div className={styles.participantCell}>
                                         <span className={styles.participantName}>
                                             {getParticipantName(participant)}
                                         </span>
-                                        {participant.isGuest && (
+                                        {(participant.isGuest || participant.isParticipant === false) && (
                                             <span className={styles.guestBadge}>Guest</span>
                                         )}
                                     </div>
@@ -466,12 +447,12 @@ const CompetitionPage = () => {
                 <div className={styles.joinModal}>
                     <p className={styles.joinDescription}>
                         Enter a nickname to join as a participant, or join as a guest.
-                        Guest votes count at half weight.
+                        Guests can also enter a name (shown as "Name (Guest)").
                     </p>
                     
                     <Input
                         name="joinNickname"
-                        label="Nickname (optional)"
+                        label="Nickname (optional for guests)"
                         placeholder="Enter your nickname"
                         value={joinNickname}
                         defaultValue={joinNickname}

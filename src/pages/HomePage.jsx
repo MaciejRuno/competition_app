@@ -7,6 +7,8 @@ import IconButton from '@mui/material/IconButton';
 import DeleteIcon from '@mui/icons-material/Delete';
 import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
+import Slider from '@mui/material/Slider';
+import Chip from '@mui/material/Chip';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -25,6 +27,7 @@ const HomePage = () => {
     
     const [nickname, setNickname] = useState('');
     const [competitionName, setCompetitionName] = useState('');
+    const [guestWeight, setGuestWeight] = useState(0.5);
     const [stages, setStages] = useState([
         { id: generateId(), name: 'Presentation', weight: 50, maxScore: 100, order: 0 },
         { id: generateId(), name: 'Creativity', weight: 50, maxScore: 100, order: 1 }
@@ -44,6 +47,10 @@ const HomePage = () => {
         if (errors.competitionName) {
             setErrors(prev => ({ ...prev, competitionName: '' }));
         }
+    };
+
+    const handleGuestWeightChange = (event, value) => {
+        setGuestWeight(value);
     };
 
     const handleStageNameChange = (stageId, value) => {
@@ -144,6 +151,7 @@ const HomePage = () => {
                 name: competitionName.trim(),
                 description: '',
                 createdBy: nickname.trim(),
+                guestWeight: guestWeight,
                 stages: stageConfigs
             });
             
@@ -215,6 +223,55 @@ const HomePage = () => {
                                 showError={!!errors.competitionName}
                                 errorMessage={errors.competitionName}
                             />
+                        </Box>
+
+                        {/* Guest Vote Weight Configuration */}
+                        <Box>
+                            <Typography variant="subtitle1" gutterBottom>
+                                Guest Vote Weight
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" gutterBottom>
+                                How much should guest votes count compared to participants? 
+                                0 = guests can't vote, 0.5 = half weight, 1.0 = same as participants.
+                            </Typography>
+                            <Box sx={{ px: 1, mt: 2 }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+                                    <Box sx={{ flex: 1 }}>
+                                        <Slider
+                                            value={guestWeight}
+                                            onChange={handleGuestWeightChange}
+                                            min={0}
+                                            max={1}
+                                            step={0.1}
+                                            marks={[
+                                                { value: 0, label: '0' },
+                                                { value: 0.25, label: '0.25' },
+                                                { value: 0.5, label: '0.5' },
+                                                { value: 0.75, label: '0.75' },
+                                                { value: 1, label: '1.0' },
+                                            ]}
+                                            valueLabelDisplay="auto"
+                                            valueLabelFormat={(val) => val.toFixed(1)}
+                                        />
+                                    </Box>
+                                    <Chip 
+                                        label={guestWeight.toFixed(1)} 
+                                        color="primary" 
+                                        sx={{ fontWeight: 600, minWidth: 50 }}
+                                    />
+                                </Box>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <Typography variant="caption" color="text.secondary">
+                                        No voting power
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Half weight
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Full weight
+                                    </Typography>
+                                </Box>
+                            </Box>
                         </Box>
 
                         <Divider />

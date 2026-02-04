@@ -2,6 +2,52 @@ import { Router } from 'express';
 
 const router = Router();
 
+// Default weight for guest votes (0.5 means guests count as half a vote)
+// This can be made configurable per competition in the future
+const DEFAULT_GUEST_WEIGHT = 0.5;
+const DEFAULT_PARTICIPANT_WEIGHT = 1.0;
+
+/**
+ * Get voter weight based on guest status
+ * @param {boolean} isGuest - Whether the voter is a guest
+ * @param {number} guestWeight - Custom guest weight (optional, for future configurability)
+ * @returns {number} Weight multiplier for the voter
+ */
+function getVoterWeight(isGuest, guestWeight = DEFAULT_GUEST_WEIGHT) {
+    return isGuest ? guestWeight : DEFAULT_PARTICIPANT_WEIGHT;
+}
+
+/**
+ * Calculate weighted average of votes considering voter types
+ * @param {Object[]} votes - Array of vote objects with score and is_guest_voter
+ * @param {number} guestWeight - Weight for guest votes (default: 0.5)
+ * @returns {Object} { averageScore: number, totalWeight: number, voteCount: number }
+ */
+function calculateWeightedVoteAverage(votes, guestWeight = DEFAULT_GUEST_WEIGHT) {
+    if (votes.length === 0) {
+        return { averageScore: 0, totalWeight: 0, voteCount: 0 };
+    }
+
+    let weightedSum = 0;
+    let totalWeight = 0;
+
+    for (const vote of votes) {
+        const voterWeight = getVoterWeight(vote.is_guest_voter, guestWeight);
+        weightedSum += vote.score * voterWeight;
+        totalWeight += voterWeight;
+    }
+
+    if (totalWeight === 0) {
+        return { averageScore: 0, totalWeight: 0, voteCount: votes.length };
+    }
+
+    return {
+        averageScore: weightedSum / totalWeight,
+        totalWeight,
+        voteCount: votes.length
+    };
+}
+
 /**
  * Calculate weighted score for a stage
  * Handles negative weights correctly (penalty stages)
@@ -22,18 +68,19 @@ router.get('/competition/:competitionId', (req, res) => {
         const db = req.db;
         const { competitionId } = req.params;
         
-        // Check if competition exists
+        // Check if competition exists and get guest weight
         const competition = db.prepare(`
-            SELECT * FROM competitions WHERE id = ?
+            SELECT *, guest_weight as guestWeight FROM competitions WHERE id = ?
         `).get(competitionId);
         
         if (!competition) {
             return res.status(404).json({ error: 'Competition not found' });
         }
         
-        // Get all users in the competition
+        // Get all non-guest users in the competition
         const users = db.prepare(`
-            SELECT id, nickname, joined_at FROM users WHERE competition_id = ?
+            SELECT id, nickname, joined_at, is_guest FROM users 
+            WHERE competition_id = ? AND (is_guest = 0 OR is_guest IS NULL)
         `).all(competitionId);
         
         // Get all stages with their weights
@@ -45,23 +92,22 @@ router.get('/competition/:competitionId', (req, res) => {
         const hasNonZeroWeights = stages.some(s => s.weight !== 0);
         const totalAbsWeight = stages.reduce((sum, s) => sum + Math.abs(s.weight), 0);
         
+        // Get competition guest weight (default to 0.5 if not set)
+        const competitionGuestWeight = competition.guestWeight ?? DEFAULT_GUEST_WEIGHT;
+        
         // Calculate scores for each user
         const userScores = users.map(user => {
             const stageScores = stages.map(stage => {
-                // Get all votes for this user in this stage with voter details
+                // Get all votes for this user in this stage with voter details and guest status
                 const votes = db.prepare(`
-                    SELECT v.score, v.voter_id, u.nickname as voter_nickname
+                    SELECT v.score, v.voter_id, u.nickname as voter_nickname, u.is_guest as is_guest_voter
                     FROM votes v
                     JOIN users u ON v.voter_id = u.id
                     WHERE v.stage_id = ? AND v.target_id = ?
                 `).all(stage.id, user.id);
                 
-                // Calculate average score
-                let averageScore = 0;
-                if (votes.length > 0) {
-                    const sum = votes.reduce((acc, v) => acc + v.score, 0);
-                    averageScore = sum / votes.length;
-                }
+                // Calculate weighted average score considering guest/participant status
+                const { averageScore, voteCount } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
                 
                 // Calculate weighted score (handles negative weights)
                 const weightedScore = calculateWeightedScore(averageScore, stage.weight);
@@ -71,14 +117,15 @@ router.get('/competition/:competitionId', (req, res) => {
                     stageName: stage.name,
                     weight: stage.weight,
                     maxScore: stage.max_score,
-                    votesCount: votes.length,
+                    votesCount: voteCount,
                     averageScore: Number(averageScore.toFixed(2)),
                     weightedScore: Number(weightedScore.toFixed(2)),
                     weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
                     votes: votes.map(v => ({
                         voterId: v.voter_id,
                         voterNickname: v.voter_nickname,
-                        score: v.score
+                        score: v.score,
+                        voterWeight: getVoterWeight(v.is_guest_voter)
                     }))
                 };
             });
@@ -121,6 +168,8 @@ router.get('/competition/:competitionId', (req, res) => {
                 userId: user.id,
                 nickname: user.nickname,
                 joinedAt: user.joined_at,
+                isGuest: user.is_guest === 1,
+                isParticipant: user.is_guest !== 1,
                 stageScores,
                 finalScore: Number(finalScore.toFixed(2)),
                 normalizedScore,
@@ -140,6 +189,7 @@ router.get('/competition/:competitionId', (req, res) => {
         res.json({
             competitionId,
             competitionName: competition.name,
+            guestWeight: competitionGuestWeight,
             stages: stages.map(s => ({
                 id: s.id,
                 name: s.name,
@@ -165,9 +215,9 @@ router.get('/user/:userId', (req, res) => {
         const db = req.db;
         const { userId } = req.params;
         
-        // Get user info
+        // Get user info with competition guest weight
         const user = db.prepare(`
-            SELECT u.*, c.name as competition_name 
+            SELECT u.*, c.name as competition_name, c.guest_weight as guestWeight
             FROM users u
             JOIN competitions c ON u.competition_id = c.id
             WHERE u.id = ?
@@ -184,17 +234,19 @@ router.get('/user/:userId', (req, res) => {
             WHERE competition_id = ?
         `).all(user.competition_id);
         
+        // Get competition guest weight (default to 0.5 if not set)
+        const competitionGuestWeight = user.guestWeight ?? DEFAULT_GUEST_WEIGHT;
+        
         // Calculate scores for each stage
         const stageScores = stages.map(stage => {
             const votes = db.prepare(`
-                SELECT score FROM votes WHERE stage_id = ? AND target_id = ?
+                SELECT v.score, u.is_guest as is_guest_voter 
+                FROM votes v
+                JOIN users u ON v.voter_id = u.id
+                WHERE v.stage_id = ? AND v.target_id = ?
             `).all(stage.id, userId);
             
-            let averageScore = 0;
-            if (votes.length > 0) {
-                const sum = votes.reduce((acc, v) => acc + v.score, 0);
-                averageScore = sum / votes.length;
-            }
+            const { averageScore } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
             
             const weightedScore = calculateWeightedScore(averageScore, stage.weight);
             
@@ -238,9 +290,9 @@ router.get('/stage/:stageId', (req, res) => {
         const db = req.db;
         const { stageId } = req.params;
         
-        // Get stage info
+        // Get stage info with competition guest weight
         const stage = db.prepare(`
-            SELECT s.*, c.name as competition_name, c.id as competition_id
+            SELECT s.*, c.name as competition_name, c.id as competition_id, c.guest_weight as guestWeight
             FROM stages s
             JOIN competitions c ON s.competition_id = c.id
             WHERE s.id = ?
@@ -250,22 +302,25 @@ router.get('/stage/:stageId', (req, res) => {
             return res.status(404).json({ error: 'Stage not found' });
         }
         
-        // Get all users in this competition
+        // Get all non-guest users in this competition
         const users = db.prepare(`
-            SELECT id, nickname FROM users WHERE competition_id = ?
+            SELECT id, nickname FROM users 
+            WHERE competition_id = ? AND (is_guest = 0 OR is_guest IS NULL)
         `).all(stage.competition_id);
+        
+        // Get competition guest weight (default to 0.5 if not set)
+        const competitionGuestWeight = stage.guestWeight ?? DEFAULT_GUEST_WEIGHT;
         
         // Get scores for each user in this stage
         const userScores = users.map(user => {
             const votes = db.prepare(`
-                SELECT score FROM votes WHERE stage_id = ? AND target_id = ?
+                SELECT v.score, u.is_guest as is_guest_voter 
+                FROM votes v
+                JOIN users u ON v.voter_id = u.id
+                WHERE v.stage_id = ? AND v.target_id = ?
             `).all(stageId, user.id);
             
-            let averageScore = 0;
-            if (votes.length > 0) {
-                const sum = votes.reduce((acc, v) => acc + v.score, 0);
-                averageScore = sum / votes.length;
-            }
+            const { averageScore } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
             
             const weightedScore = calculateWeightedScore(averageScore, stage.weight);
             
