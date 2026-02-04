@@ -9,6 +9,12 @@ import CompetitionService from './competitionService';
 // Vote Service
 import VoteService from './voteService';
 
+// Matchmaking Service
+export * as MatchmakingService from './matchmakingService';
+
+// Scoring Service
+export * as ScoringService from './scoringService';
+
 // Export services
 export { CompetitionService, VoteService };
 

@@ -295,3 +295,387 @@ export function getOrdinalSuffix(placement) {
             return `${placement}th`;
     }
 }
+
+// ============================================
+// MATCHMAKING STAGE TYPES AND HELPERS
+// ============================================
+
+/**
+ * @typedef {'single_elimination' | 'double_elimination' | 'round_robin'} TournamentFormat
+ * 
+ * Tournament format enum:
+ * - single_elimination: Lose once = eliminated
+ * - double_elimination: Lose twice = eliminated
+ * - round_robin: Everyone plays everyone
+ */
+
+/**
+ * Default tournament format
+ * @type {TournamentFormat}
+ */
+export const DEFAULT_TOURNAMENT_FORMAT = 'single_elimination';
+
+/**
+ * @typedef {Object} MatchmakingConfig
+ * @property {TournamentFormat} format - Tournament format
+ * @property {number} [bestOf=1] - Best of N games (1, 3, 5, etc.)
+ */
+
+/**
+ * @typedef {Object} Match
+ * @property {string} id - Match ID
+ * @property {string} stageId - Stage ID
+ * @property {number} round - Round number
+ * @property {number} matchNumber - Match number within round
+ * @property {string|null} participantA - Participant A ID (null = bye/TBD)
+ * @property {string|null} participantB - Participant B ID (null = bye/TBD)
+ * @property {number} scoreA - Score for participant A
+ * @property {number} scoreB - Score for participant B
+ * @property {string|null} winner - Winner ID ('tie' for draw, null = not decided)
+ * @property {'pending' | 'in_progress' | 'completed'} status - Match status
+ * @property {string|null} nextMatchId - Next match ID for bracket advancement
+ * @property {boolean} [isBye] - Whether this match is a bye
+ */
+
+/**
+ * Get the label for a tournament format
+ * @param {TournamentFormat} format - Tournament format
+ * @returns {string} Human-readable label
+ */
+export function getTournamentFormatLabel(format) {
+    switch (format) {
+        case 'single_elimination':
+            return 'Single Elimination';
+        case 'double_elimination':
+            return 'Double Elimination';
+        case 'round_robin':
+            return 'Round Robin';
+        default:
+            return 'Unknown';
+    }
+}
+
+/**
+ * Get description for a tournament format
+ * @param {TournamentFormat} format - Tournament format
+ * @returns {string} Description
+ */
+export function getTournamentFormatDescription(format) {
+    switch (format) {
+        case 'single_elimination':
+            return 'Lose once and you are eliminated. Fast tournament format.';
+        case 'double_elimination':
+            return 'Lose twice to be eliminated. More forgiving format with a losers bracket.';
+        case 'round_robin':
+            return 'Everyone plays against everyone. Fair but takes longer.';
+        default:
+            return '';
+    }
+}
+
+/**
+ * Get icon for tournament format
+ * @param {TournamentFormat} format - Tournament format
+ * @returns {string} Emoji icon
+ */
+export function getTournamentFormatIcon(format) {
+    switch (format) {
+        case 'single_elimination':
+            return '⚡';
+        case 'double_elimination':
+            return '🔄';
+        case 'round_robin':
+            return '🔁';
+        default:
+            return '🏆';
+    }
+}
+
+/**
+ * Calculate tournament placement score based on finish position
+ * Uses a standard scoring system:
+ * - 1st place: 100 points
+ * - 2nd place: 60 points
+ * - 3rd-4th place: 30 points
+ * - 5th-8th place: 10 points
+ * - 9th+ place: 0 points
+ * @param {number} placement - Final placement (1-based)
+ * @returns {number} Score (0-100)
+ */
+export function calculateMatchmakingScore(placement) {
+    if (placement === 1) return 100;
+    if (placement === 2) return 60;
+    if (placement <= 4) return 30;
+    if (placement <= 8) return 10;
+    return 0;
+}
+
+/**
+ * Calculate placement from match results for single elimination
+ * @param {Match[]} matches - Array of matches
+ * @param {string} participantId - Participant ID
+ * @returns {number|null} Placement or null if not determined
+ */
+export function getPlacementFromMatches(matches, participantId) {
+    if (!matches || matches.length === 0) return null;
+    
+    // Get all completed matches involving this participant
+    const participantMatches = matches.filter(m => 
+        m.status === 'completed' && 
+        (m.participantA === participantId || m.participantB === participantId)
+    );
+    
+    if (participantMatches.length === 0) return null;
+    
+    // Check if participant won the final
+    const finalMatch = matches.find(m => m.nextMatchId === null && m.status === 'completed');
+    if (finalMatch && finalMatch.winner === participantId) {
+        return 1;
+    }
+    
+    // Find the last match the participant played in
+    const lastMatch = participantMatches[participantMatches.length - 1];
+    
+    if (lastMatch.winner === participantId) {
+        // Participant won their last match but didn't win the tournament
+        // They were eliminated in a later round
+        // Calculate placement based on round depth
+        const maxRound = Math.max(...matches.map(m => m.round));
+        const roundDiff = maxRound - lastMatch.round;
+        
+        if (roundDiff === 0) return 2; // Lost in final
+        if (roundDiff === 1) return 4; // Lost in semifinal (3rd-4th)
+        if (roundDiff === 2) return 8; // Lost in quarterfinal (5th-8th)
+        return 16; // Lost earlier (9th+)
+    } else {
+        // Participant lost their last match
+        const maxRound = Math.max(...matches.map(m => m.round));
+        const roundDiff = maxRound - lastMatch.round;
+        
+        if (roundDiff === 0) return 2; // Lost in final
+        if (roundDiff === 1) return 4; // Lost in semifinal
+        if (roundDiff === 2) return 8; // Lost in quarterfinal
+        return 16; // Lost earlier
+    }
+}
+
+/**
+ * Get default matchmaking configuration
+ * @returns {MatchmakingConfig} Default configuration
+ */
+export function getDefaultMatchmakingConfig() {
+    return {
+        format: DEFAULT_TOURNAMENT_FORMAT,
+        bestOf: 1
+    };
+}
+
+/**
+ * Generate a single elimination bracket
+ * @param {string[]} participantIds - Array of participant IDs
+ * @param {string} stageId - Stage ID
+ * @returns {Match[]} Array of matches
+ */
+export function generateSingleEliminationBracket(participantIds, stageId) {
+    const matches = [];
+    const numParticipants = participantIds.length;
+    
+    if (numParticipants < 2) return matches;
+    
+    // Calculate the next power of 2
+    const bracketSize = Math.pow(2, Math.ceil(Math.log2(numParticipants)));
+    const numByes = bracketSize - numParticipants;
+    
+    // Create shuffled copy of participants for random seeding
+    const shuffled = [...participantIds].sort(() => Math.random() - 0.5);
+    
+    // Add byes (null values) for the first round
+    const bracket = [...shuffled];
+    for (let i = 0; i < numByes; i++) {
+        bracket.push(null); // null represents a bye
+    }
+    
+    // Calculate number of rounds
+    const numRounds = Math.log2(bracketSize);
+    
+    // Generate first round matches
+    let matchId = 0;
+    const firstRoundMatches = [];
+    
+    for (let i = 0; i < bracket.length; i += 2) {
+        const participantA = bracket[i];
+        const participantB = bracket[i + 1];
+        
+        // Check if this is a bye match
+        const isBye = participantA === null || participantB === null;
+        const winner = isBye ? (participantA || participantB) : null;
+        
+        const match = {
+            id: `match_${stageId}_${matchId++}`,
+            stageId,
+            round: 1,
+            matchNumber: Math.floor(i / 2) + 1,
+            participantA,
+            participantB,
+            scoreA: 0,
+            scoreB: 0,
+            winner: isBye ? winner : null,
+            status: isBye ? 'completed' : 'pending',
+            nextMatchId: null,
+            isBye
+        };
+        
+        firstRoundMatches.push(match);
+        matches.push(match);
+    }
+    
+    // Generate subsequent rounds
+    let previousRoundMatches = firstRoundMatches;
+    
+    for (let round = 2; round <= numRounds; round++) {
+        const currentRoundMatches = [];
+        const matchesInRound = previousRoundMatches.length / 2;
+        
+        for (let i = 0; i < matchesInRound; i++) {
+            const match = {
+                id: `match_${stageId}_${matchId++}`,
+                stageId,
+                round,
+                matchNumber: i + 1,
+                participantA: null,
+                participantB: null,
+                scoreA: 0,
+                scoreB: 0,
+                winner: null,
+                status: 'pending',
+                nextMatchId: null,
+                isBye: false
+            };
+            
+            // Link previous matches to this match
+            previousRoundMatches[i * 2].nextMatchId = match.id;
+            previousRoundMatches[i * 2 + 1].nextMatchId = match.id;
+            
+            currentRoundMatches.push(match);
+            matches.push(match);
+        }
+        
+        previousRoundMatches = currentRoundMatches;
+    }
+    
+    // Advance bye winners automatically
+    for (const match of firstRoundMatches) {
+        if (match.isBye && match.winner && match.nextMatchId) {
+            const nextMatch = matches.find(m => m.id === match.nextMatchId);
+            if (nextMatch) {
+                // Assign the bye winner to the appropriate slot in the next match
+                const matchIndex = firstRoundMatches.indexOf(match);
+                if (matchIndex % 2 === 0) {
+                    nextMatch.participantA = match.winner;
+                } else {
+                    nextMatch.participantB = match.winner;
+                }
+            }
+        }
+    }
+    
+    return matches;
+}
+
+/**
+ * Generate a round-robin bracket
+ * @param {string[]} participantIds - Array of participant IDs
+ * @param {string} stageId - Stage ID
+ * @returns {Match[]} Array of matches
+ */
+export function generateRoundRobinBracket(participantIds, stageId) {
+    const matches = [];
+    const n = participantIds.length;
+    
+    if (n < 2) return matches;
+    
+    // Circle method for round-robin scheduling
+    const players = [...participantIds];
+    if (n % 2 === 1) {
+        players.push(null); // Add a bye if odd number
+    }
+    
+    const numRounds = players.length - 1;
+    const halfSize = players.length / 2;
+    
+    let matchId = 0;
+    
+    for (let round = 1; round <= numRounds; round++) {
+        for (let i = 0; i < halfSize; i++) {
+            const participantA = players[i];
+            const participantB = players[players.length - 1 - i];
+            
+            // Skip matches with byes
+            if (participantA !== null && participantB !== null) {
+                matches.push({
+                    id: `match_${stageId}_${matchId++}`,
+                    stageId,
+                    round,
+                    matchNumber: i + 1,
+                    participantA,
+                    participantB,
+                    scoreA: 0,
+                    scoreB: 0,
+                    winner: null,
+                    status: 'pending',
+                    nextMatchId: null,
+                    isBye: false
+                });
+            }
+        }
+        
+        // Rotate players (keep first player fixed)
+        const last = players.pop();
+        players.splice(1, 0, last);
+    }
+    
+    return matches;
+}
+
+/**
+ * Generate bracket based on format
+ * @param {string[]} participantIds - Array of participant IDs
+ * @param {string} stageId - Stage ID
+ * @param {TournamentFormat} format - Tournament format
+ * @returns {Match[]} Array of matches
+ */
+export function generateBracket(participantIds, stageId, format = DEFAULT_TOURNAMENT_FORMAT) {
+    switch (format) {
+        case 'single_elimination':
+            return generateSingleEliminationBracket(participantIds, stageId);
+        case 'round_robin':
+            return generateRoundRobinBracket(participantIds, stageId);
+        case 'double_elimination':
+            // For now, fall back to single elimination
+            // Double elimination is complex and can be added later
+            return generateSingleEliminationBracket(participantIds, stageId);
+        default:
+            return generateSingleEliminationBracket(participantIds, stageId);
+    }
+}
+
+/**
+ * Get round name based on round number and total rounds
+ * @param {number} round - Current round
+ * @param {number} totalRounds - Total number of rounds
+ * @returns {string} Round name (e.g., "Final", "Semifinal", "Round 1")
+ */
+export function getRoundName(round, totalRounds) {
+    const fromEnd = totalRounds - round + 1;
+    
+    switch (fromEnd) {
+        case 1:
+            return 'Final';
+        case 2:
+            return 'Semifinal';
+        case 3:
+            return 'Quarterfinal';
+        default:
+            return `Round ${round}`;
+    }
+}

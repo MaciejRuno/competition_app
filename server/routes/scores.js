@@ -37,6 +37,89 @@ function calculateRankingScore(placement, participantCount) {
 }
 
 /**
+ * Calculate placement from match results for single elimination
+ * @param {Object[]} matches - Array of match objects for a stage
+ * @param {string} userId - User ID
+ * @returns {number|null} Placement or null if not determined
+ */
+function calculateMatchmakingPlacement(matches, userId) {
+    if (!matches || matches.length === 0) return null;
+    
+    // Get all completed matches involving this user
+    const userMatches = matches.filter(m => 
+        m.status === 'completed' && 
+        (m.participant_a === userId || m.participant_b === userId)
+    );
+    
+    if (userMatches.length === 0) return null;
+    
+    // Find the final match
+    const finalMatch = matches.find(m => m.next_match_id === null && m.status === 'completed');
+    
+    // Check if user won the tournament
+    if (finalMatch && finalMatch.winner === userId) {
+        return 1;
+    }
+    
+    // Find the last match the user played in
+    const lastMatch = userMatches[userMatches.length - 1];
+    const maxRound = Math.max(...matches.filter(m => !m.is_bye).map(m => m.round));
+    const roundDiff = maxRound - lastMatch.round;
+    
+    if (lastMatch.winner === userId) {
+        // Won last match but not tournament
+        if (roundDiff === 0) return 2;
+        if (roundDiff === 1) return 4;
+        if (roundDiff === 2) return 8;
+        return 16;
+    } else {
+        // Lost their last match
+        if (roundDiff === 0) return 2; // Lost in final
+        if (roundDiff === 1) return 4; // Lost in semifinal
+        if (roundDiff === 2) return 8; // Lost in quarterfinal
+        return 16; // Lost earlier
+    }
+}
+
+/**
+ * Calculate placement from match results for round robin
+ * @param {Object[]} matches - Array of match objects for a stage
+ * @param {string} userId - User ID
+ * @returns {number|null} Placement or null if not determined
+ */
+function calculateRoundRobinPlacement(matches, userId) {
+    // Calculate standings based on wins
+    const stats = {};
+    
+    matches.filter(m => m.status === 'completed' && !m.is_bye).forEach(match => {
+        if (!stats[match.participant_a]) {
+            stats[match.participant_a] = { id: match.participant_a, wins: 0, played: 0 };
+        }
+        if (!stats[match.participant_b]) {
+            stats[match.participant_b] = { id: match.participant_b, wins: 0, played: 0 };
+        }
+        
+        stats[match.participant_a].played++;
+        stats[match.participant_b].played++;
+        
+        if (match.winner === match.participant_a) {
+            stats[match.participant_a].wins++;
+        } else if (match.winner === match.participant_b) {
+            stats[match.participant_b].wins++;
+        }
+    });
+    
+    // Sort by wins (descending)
+    const sorted = Object.values(stats).sort((a, b) => b.wins - a.wins);
+    
+    // Find user's rank
+    const rank = sorted.findIndex(s => s.id === userId);
+    if (rank === -1) return null;
+    
+    return rank + 1;
+}
+
+/**
  * Calculate weighted average of votes considering voter types
  * @param {Object[]} votes - Array of vote objects with score and is_guest_voter
  * @param {number} guestWeight - Weight for guest votes (default: 0.5)
@@ -163,9 +246,16 @@ router.get('/competition/:competitionId', (req, res) => {
             WHERE competition_id = ? AND (is_guest = 0 OR is_guest IS NULL)
         `).all(competitionId);
         
-        // Get all stages with their weights and ranking config
+        // Get all stages with their weights and configs
         const stages = db.prepare(`
-            SELECT id, name, weight, max_score, type, ranking_config FROM stages WHERE competition_id = ?
+            SELECT id, name, weight, max_score, type, ranking_config, matchmaking_config FROM stages WHERE competition_id = ?
+        `).all(competitionId);
+        
+        // Get all matches for matchmaking stages
+        const matches = db.prepare(`
+            SELECT m.* FROM matches m
+            JOIN stages s ON m.stage_id = s.id
+            WHERE s.competition_id = ?
         `).all(competitionId);
         
         // Get participant count for ranking calculations (exclude guests)
@@ -184,9 +274,73 @@ router.get('/competition/:competitionId', (req, res) => {
         // Get competition guest weight (default to 0.5 if not set)
         const competitionGuestWeight = competition.guestWeight ?? DEFAULT_GUEST_WEIGHT;
         
+        // Group matches by stage for easier lookup
+        const matchesByStage = {};
+        matches.forEach(match => {
+            if (!matchesByStage[match.stage_id]) {
+                matchesByStage[match.stage_id] = [];
+            }
+            matchesByStage[match.stage_id].push(match);
+        });
+        
         // Calculate scores for each user
         const userScores = users.map(user => {
             const stageScores = stages.map(stage => {
+                const normalizedWeight = normalizedWeights.get(stage.id) || 0;
+                
+                // Handle matchmaking stages
+                if (stage.type === 'matchmaking') {
+                    const matchmakingConfig = stage.matchmaking_config ? JSON.parse(stage.matchmaking_config) : null;
+                    const stageMatches = matchesByStage[stage.id] || [];
+                    
+                    if (stageMatches.length === 0) {
+                        return {
+                            stageId: stage.id,
+                            stageName: stage.name,
+                            weight: normalizedWeight,
+                            maxScore: stage.max_score,
+                            votesCount: 0,
+                            averageScore: 0,
+                            weightedScore: 0,
+                            weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
+                            stageType: 'matchmaking',
+                            placement: null,
+                            votes: []
+                        };
+                    }
+                    
+                    // Calculate placement from matches
+                    const format = matchmakingConfig?.format || 'single_elimination';
+                    let placement;
+                    if (format === 'round_robin') {
+                        placement = calculateRoundRobinPlacement(stageMatches, user.id);
+                    } else {
+                        placement = calculateMatchmakingPlacement(stageMatches, user.id);
+                    }
+                    
+                    // Calculate score based on placement
+                    let averageScore = 0;
+                    if (placement !== null) {
+                        averageScore = calculateRankingScore(placement, participantCount);
+                    }
+                    
+                    const weightedScore = calculateWeightedScore(averageScore, normalizedWeight);
+                    
+                    return {
+                        stageId: stage.id,
+                        stageName: stage.name,
+                        weight: normalizedWeight,
+                        maxScore: stage.max_score,
+                        votesCount: 0, // No votes for matchmaking
+                        averageScore: Number(averageScore.toFixed(2)),
+                        weightedScore: Number(weightedScore.toFixed(2)),
+                        weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
+                        stageType: 'matchmaking',
+                        placement: placement,
+                        votes: []
+                    };
+                }
+                
                 // Parse ranking config if present
                 const rankingConfig = stage.ranking_config ? JSON.parse(stage.ranking_config) : null;
                 const isRankingStage = stage.type === 'ranking';
@@ -211,7 +365,6 @@ router.get('/competition/:competitionId', (req, res) => {
                 );
                 
                 // Calculate weighted score using normalized weight
-                const normalizedWeight = normalizedWeights.get(stage.id) || 0;
                 const weightedScore = calculateWeightedScore(averageScore, normalizedWeight);
                 
                 return {

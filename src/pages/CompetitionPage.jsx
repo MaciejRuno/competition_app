@@ -10,6 +10,15 @@ import VoteService from '@/services/voteService';
 import { getVotingProgress } from '@/services/scoringService';
 import { getStageTypeIcon, getStageTypeLabel } from '@/types/stage';
 import RankingInput from '@/components/stages/RankingInput';
+import BracketViewer from '@/components/stages/BracketViewer';
+import MatchResultModal from '@/components/stages/MatchResultModal';
+import { 
+    generateBracket, 
+    recordMatchResult, 
+    getTournamentProgress,
+    isTournamentComplete,
+    advanceWinner
+} from '@/services/matchmakingService';
 
 import styles from './CompetitionPage.module.css';
 
@@ -33,6 +42,15 @@ const CompetitionPage = () => {
     // Votes state
     const [votes, setVotes] = useState({}); // { [stageId_participantId]: score }
     const [progress, setProgress] = useState({ votesCast: 0, totalPossibleVotes: 0, percentage: 0 });
+
+    // Matchmaking state
+    const [matches, setMatches] = useState({}); // { [stageId]: match[] }
+    const [selectedMatch, setSelectedMatch] = useState(null);
+    const [showMatchModal, setShowMatchModal] = useState(false);
+    const [generatingBracket, setGeneratingBracket] = useState({}); // { [stageId]: boolean }
+
+    // Collapsible sections state
+    const [collapsedSections, setCollapsedSections] = useState({}); // { [sectionId]: boolean }
 
     // Load competition data
     useEffect(() => {
@@ -332,15 +350,221 @@ const CompetitionPage = () => {
         return stageVotes.map(v => v.targetId);
     };
 
-    // Get normal (non-ranking) votable stages
+    // Get normal (non-ranking, non-matchmaking) votable stages
     const getNormalVotableStages = () => {
-        return getVotableStages().filter(s => s.type !== 'ranking');
+        return getVotableStages().filter(s => s.type !== 'ranking' && s.type !== 'matchmaking');
     };
 
     // Get ranking votable stages
     const getRankingVotableStages = () => {
         return getVotableStages().filter(s => s.type === 'ranking');
     };
+
+    // Get matchmaking votable stages
+    const getMatchmakingVotableStages = () => {
+        return getVotableStages().filter(s => s.type === 'matchmaking');
+    };
+
+    // Generate bracket for a matchmaking stage
+    const handleGenerateBracket = async (stageId) => {
+        const stage = competition.stages.find(s => s.id === stageId);
+        if (!stage) return;
+
+        setGeneratingBracket(prev => ({ ...prev, [stageId]: true }));
+        
+        try {
+            const format = stage.matchmakingConfig?.format || 'single_elimination';
+            const newMatches = await generateBracket(id, stageId, format);
+            setMatches(prev => ({ ...prev, [stageId]: newMatches }));
+            
+            // Refresh competition data to get updated matches
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition(prev => ({
+                ...prev,
+                matches: data.matches || []
+            }));
+        } catch (error) {
+            console.error('Failed to generate bracket:', error);
+        } finally {
+            setGeneratingBracket(prev => ({ ...prev, [stageId]: false }));
+        }
+    };
+
+    // Regenerate bracket for a matchmaking stage (with confirmation)
+    const handleRegenerateBracket = async (stageId) => {
+        const stage = competition.stages.find(s => s.id === stageId);
+        if (!stage) return;
+
+        // Check if any matches have results
+        const stageMatches = matches[stageId] || [];
+        const hasResults = stageMatches.some(m => m.status === 'completed' && !m.isBye);
+        
+        if (hasResults) {
+            const confirmed = window.confirm(
+                `Warning: This will reset all match results for "${stage.name}" and create a new bracket.\n\nAre you sure you want to continue?`
+            );
+            if (!confirmed) return;
+        }
+
+        setGeneratingBracket(prev => ({ ...prev, [stageId]: true }));
+        
+        try {
+            const format = stage.matchmakingConfig?.format || 'single_elimination';
+            const newMatches = await generateBracket(id, stageId, format);
+            setMatches(prev => ({ ...prev, [stageId]: newMatches }));
+            
+            // Refresh competition data to get updated matches
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition(prev => ({
+                ...prev,
+                matches: data.matches || []
+            }));
+        } catch (error) {
+            console.error('Failed to regenerate bracket:', error);
+        } finally {
+            setGeneratingBracket(prev => ({ ...prev, [stageId]: false }));
+        }
+    };
+
+    // Handle match click to record result
+    const handleMatchClick = (match, stage) => {
+        if (!isCreator() && stage.allowParticipantScoring === false) return;
+        if (match.status === 'completed' || match.isBye) return;
+        
+        setSelectedMatch({ ...match, stage });
+        setShowMatchModal(true);
+    };
+
+    // Handle clicking on a participant to give them a win
+    const handleParticipantClick = async (match, participant, stage) => {
+        if (!isCreator() && stage.allowParticipantScoring === false) return;
+        if (match.status === 'completed' || match.isBye) return;
+        
+        const isParticipantA = participant === 'A';
+        const currentScoreA = match.scoreA || 0;
+        const currentScoreB = match.scoreB || 0;
+        
+        const newScoreA = isParticipantA ? currentScoreA + 1 : currentScoreA;
+        const newScoreB = !isParticipantA ? currentScoreB + 1 : currentScoreB;
+        
+        const bestOf = stage.matchmakingConfig?.bestOf || 1;
+        const winsNeeded = Math.ceil(bestOf / 2);
+        
+        // Check if match is now complete
+        const isComplete = newScoreA >= winsNeeded || newScoreB >= winsNeeded;
+        const winner = isComplete ? (newScoreA > newScoreB ? match.participantA : match.participantB) : null;
+        
+        try {
+            await recordMatchResult(id, match.id, {
+                scoreA: newScoreA,
+                scoreB: newScoreB,
+                winner: winner,
+                status: isComplete ? 'completed' : 'in_progress'
+            });
+            
+            // Update local matches state
+            const stageId = stage.id;
+            setMatches(prev => {
+                const stageMatches = prev[stageId] || [];
+                const updatedMatches = stageMatches.map(m => {
+                    if (m.id === match.id) {
+                        return { 
+                            ...m, 
+                            scoreA: newScoreA, 
+                            scoreB: newScoreB,
+                            winner: winner,
+                            status: isComplete ? 'completed' : 'in_progress'
+                        };
+                    }
+                    // Advance winner to next match
+                    if (m.id === match.nextMatchId && winner) {
+                        const isParticipantA = match.matchNumber % 2 === 1;
+                        return {
+                            ...m,
+                            participantA: isParticipantA ? winner : m.participantA,
+                            participantB: !isParticipantA ? winner : m.participantB
+                        };
+                    }
+                    return m;
+                });
+                return { ...prev, [stageId]: updatedMatches };
+            });
+            
+            // Refresh competition data
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition(prev => ({
+                ...prev,
+                matches: data.matches || []
+            }));
+        } catch (error) {
+            console.error('Failed to record match result:', error);
+        }
+    };
+
+    // Handle saving match result
+    const handleSaveMatchResult = async (result) => {
+        if (!selectedMatch) return;
+        
+        try {
+            await recordMatchResult(id, selectedMatch.id, result);
+            
+            // Update local matches state
+            const stageId = selectedMatch.stage.id;
+            setMatches(prev => {
+                const stageMatches = prev[stageId] || [];
+                const updatedMatches = stageMatches.map(m => {
+                    if (m.id === selectedMatch.id) {
+                        return { ...m, ...result };
+                    }
+                    // Advance winner to next match
+                    if (m.id === selectedMatch.nextMatchId && result.winner) {
+                        const isParticipantA = selectedMatch.matchNumber % 2 === 1;
+                        return {
+                            ...m,
+                            participantA: isParticipantA ? result.winner : m.participantA,
+                            participantB: !isParticipantA ? result.winner : m.participantB
+                        };
+                    }
+                    return m;
+                });
+                return { ...prev, [stageId]: updatedMatches };
+            });
+            
+            // Refresh competition data
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition(prev => ({
+                ...prev,
+                matches: data.matches || []
+            }));
+            
+            setShowMatchModal(false);
+            setSelectedMatch(null);
+        } catch (error) {
+            console.error('Failed to save match result:', error);
+        }
+    };
+
+    // Toggle section collapse state
+    const toggleSection = (sectionId) => {
+        setCollapsedSections(prev => ({
+            ...prev,
+            [sectionId]: !prev[sectionId]
+        }));
+    };
+
+    // Load existing matches when competition loads
+    useEffect(() => {
+        if (competition?.matches) {
+            const matchesByStage = {};
+            competition.matches.forEach(match => {
+                if (!matchesByStage[match.stageId]) {
+                    matchesByStage[match.stageId] = [];
+                }
+                matchesByStage[match.stageId].push(match);
+            });
+            setMatches(matchesByStage);
+        }
+    }, [competition?.matches]);
 
     // Get participant display name
     const getParticipantName = (participant) => {
@@ -540,32 +764,144 @@ const CompetitionPage = () => {
                         {/* Ranking Stages */}
                         {getRankingVotableStages().length > 0 && (
                             <div className={styles.rankingStagesSection}>
-                                {getRankingVotableStages().map(stage => (
-                                    <div key={stage.id} className={styles.rankingStage}>
-                                        <div className={styles.rankingStageHeader}>
-                                            <h4 className={styles.rankingStageTitle}>
-                                                <span className={styles.rankingStageIcon}>
-                                                    {getStageTypeIcon('ranking')}
-                                                </span>
-                                                {stage.name}
-                                                <span className={styles.weight}>({stage.weight})</span>
-                                            </h4>
-                                            <span className={styles.rankingStageLabel}>
-                                                {getStageTypeLabel('ranking')}
-                                            </span>
+                                {getRankingVotableStages().map(stage => {
+                                    const sectionId = `ranking-${stage.id}`;
+                                    const isCollapsed = collapsedSections[sectionId];
+                                    
+                                    return (
+                                        <div key={stage.id} className={styles.rankingStage}>
+                                            <div 
+                                                className={styles.rankingStageHeader}
+                                                onClick={() => toggleSection(sectionId)}
+                                                style={{ cursor: 'pointer' }}
+                                            >
+                                                <h4 className={styles.rankingStageTitle}>
+                                                    <span className={styles.rankingStageIcon}>
+                                                        {getStageTypeIcon('ranking')}
+                                                    </span>
+                                                    {stage.name}
+                                                    <span className={styles.weight}>({stage.weight})</span>
+                                                </h4>
+                                                <div className={styles.stageHeaderMeta}>
+                                                    <span className={styles.rankingStageLabel}>
+                                                        {getStageTypeLabel('ranking')}
+                                                    </span>
+                                                    <span className={styles.collapseToggle}>
+                                                        {isCollapsed ? '▶' : '▼'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            {!isCollapsed && (
+                                                <RankingInput
+                                                    participantIds={getRankingOrder(stage.id)}
+                                                    participants={competition.participants
+                                                        // Show ALL participants (including creator) in ranking stages
+                                                        // Everyone should be rankable, including the creator themselves
+                                                        .filter(p => !p.isGuest)}
+                                                    onChange={(orderedIds) => handleRankingChange(stage.id, orderedIds)}
+                                                    disabled={false}
+                                                    readOnly={!isCreator() && stage.allowParticipantScoring === false}
+                                                />
+                                            )}
                                         </div>
-                                        <RankingInput
-                                            participantIds={getRankingOrder(stage.id)}
-                                            participants={competition.participants
-                                                // Show ALL participants (including creator) in ranking stages
-                                                // Everyone should be rankable, including the creator themselves
-                                                .filter(p => !p.isGuest)}
-                                            onChange={(orderedIds) => handleRankingChange(stage.id, orderedIds)}
-                                            disabled={false}
-                                            readOnly={!isCreator() && stage.allowParticipantScoring === false}
-                                        />
-                                    </div>
-                                ))}
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Matchmaking Stages */}
+                        {getMatchmakingVotableStages().length > 0 && (
+                            <div className={styles.matchmakingStagesSection}>
+                                {getMatchmakingVotableStages().map(stage => {
+                                    const stageMatches = matches[stage.id] || competition.matches?.filter(m => m.stageId === stage.id) || [];
+                                    const canEdit = isCreator() || stage.allowParticipantScoring !== false;
+                                    const progress = getTournamentProgress(stageMatches);
+                                    const isComplete = isTournamentComplete(stageMatches, stage.matchmakingConfig?.format);
+                                    const sectionId = `matchmaking-${stage.id}`;
+                                    const isCollapsed = collapsedSections[sectionId];
+                                    
+                                    return (
+                                        <div key={stage.id} className={styles.matchmakingStage}>
+                                            <div 
+                                                className={styles.matchmakingStageHeader}
+                                                onClick={() => toggleSection(sectionId)}
+                                                style={{ cursor: 'pointer' }}
+                                            >
+                                                <h4 className={styles.matchmakingStageTitle}>
+                                                    <span className={styles.matchmakingStageIcon}>
+                                                        {getStageTypeIcon('matchmaking')}
+                                                    </span>
+                                                    {stage.name}
+                                                    <span className={styles.weight}>({stage.weight})</span>
+                                                </h4>
+                                                <div className={styles.stageHeaderMeta}>
+                                                    {stageMatches.length > 0 && (
+                                                        <span className={styles.progressBadge}>
+                                                            {progress.completed}/{progress.total} matches
+                                                            {isComplete && ' ✓'}
+                                                        </span>
+                                                    )}
+                                                    <span className={styles.matchmakingStageLabel}>
+                                                        {getStageTypeLabel('matchmaking')}
+                                                    </span>
+                                                    <span className={styles.collapseToggle}>
+                                                        {isCollapsed ? '▶' : '▼'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            
+                                            {!isCollapsed && (
+                                                <>
+                                                    {stageMatches.length === 0 && canEdit && (
+                                                        <div className={styles.generateBracketSection}>
+                                                            <p className={styles.bracketPrompt}>
+                                                                Generate tournament bracket to start the matches.
+                                                            </p>
+                                                            <Button
+                                                                variant="primary"
+                                                                onClick={() => handleGenerateBracket(stage.id)}
+                                                                loading={generatingBracket[stage.id]}
+                                                                disabled={generatingBracket[stage.id]}
+                                                            >
+                                                                Generate Bracket
+                                                            </Button>
+                                                        </div>
+                                                    )}
+                                                    
+                                                    {stageMatches.length > 0 && (
+                                                        <>
+                                                            <BracketViewer
+                                                                matches={stageMatches}
+                                                                participants={competition.participants}
+                                                                format={stage.matchmakingConfig?.format || 'single_elimination'}
+                                                                onMatchClick={(match) => handleMatchClick(match, stage)}
+                                                                canEdit={canEdit}
+                                                                onParticipantClick={(match, participant) => handleParticipantClick(match, participant, stage)}
+                                                            />
+                                                            {/* Regenerate bracket button - only for creator */}
+                                                            {isCreator() && (
+                                                                <div className={styles.regenerateBracketSection}>
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        onClick={() => handleRegenerateBracket(stage.id)}
+                                                                        loading={generatingBracket[stage.id]}
+                                                                        disabled={generatingBracket[stage.id]}
+                                                                        size="small"
+                                                                    >
+                                                                        🔄 Regenerate Bracket
+                                                                    </Button>
+                                                                    <span className={styles.regenerateHint}>
+                                                                        Resets all match results and creates a new bracket
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
 
@@ -619,6 +955,19 @@ const CompetitionPage = () => {
                     </button>
                 </div>
             )}
+
+            {/* Match Result Modal */}
+            <MatchResultModal
+                isOpen={showMatchModal}
+                onClose={() => {
+                    setShowMatchModal(false);
+                    setSelectedMatch(null);
+                }}
+                match={selectedMatch}
+                participants={competition?.participants || []}
+                onSave={handleSaveMatchResult}
+                bestOf={selectedMatch?.stage?.matchmakingConfig?.bestOf || 1}
+            />
 
             {/* Join Modal */}
             <Modal

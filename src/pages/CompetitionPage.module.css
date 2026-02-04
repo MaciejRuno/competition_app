@@ -468,3 +468,131 @@
     border-radius: 12px;
     font-weight: 500;
 }
+
+/* Collapsible Section Styles */
+.stageHeaderMeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.collapseToggle {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    background: #e2e8f0;
+    color: #4a5568;
+    border-radius: 4px;
+    cursor: pointer;
+    min-width: 20px;
+    text-align: center;
+    transition: background-color 0.2s;
+}
+
+.collapseToggle:hover {
+    background: #cbd5e0;
+}
+
+/* Matchmaking Stages Section */
+.matchmakingStagesSection {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+}
+
+.matchmakingStage {
+    background: #f7fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.matchmakingStageHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.matchmakingStageTitle {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #2d3748;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.matchmakingStageIcon {
+    font-size: 1.25rem;
+}
+
+.matchmakingStageMeta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.progressBadge {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    background: #e2e8f0;
+    color: #4a5568;
+    border-radius: 12px;
+    font-weight: 500;
+}
+
+.matchmakingStageLabel {
+    font-size: 0.8rem;
+    padding: 4px 12px;
+    background: #e9d8fd;
+    color: #6b46c1;
+    border-radius: 12px;
+    font-weight: 500;
+}
+
+.generateBracketSection {
+    text-align: center;
+    padding: 32px 24px;
+    background: white;
+    border-radius: 8px;
+    border: 2px dashed #e2e8f0;
+}
+
+.bracketPrompt {
+    margin: 0 0 16px 0;
+    color: #718096;
+    font-size: 0.95rem;
+}
+
+.regenerateBracketSection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.regenerateHint {
+    font-size: 0.75rem;
+    color: #a0aec0;
+    font-style: italic;
+}
+
+@media (max-width: 768px) {
+    .matchmakingStageHeader {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .matchmakingStageMeta {
+        width: 100%;
+        justify-content: space-between;
+    }
+}

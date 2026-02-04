@@ -45,12 +45,12 @@
 - [x] Ranking score calculation (placement or points method)
 - [x] Ranking results display with medals (🥇🥈🥉)
 
-### Feature 3: Matchmaking Stage
-- [ ] Bracket generation algorithm (single/double elimination, round-robin)
-- [ ] Bracket visualization component
-- [ ] Match result recording modal
-- [ ] Tournament score calculation
-- [ ] Handle byes and withdrawals
+### Feature 3: Matchmaking Stage ✅
+- [x] Bracket generation algorithm (single/double elimination, round-robin)
+- [x] Bracket visualization component
+- [x] Match result recording modal
+- [x] Tournament score calculation
+- [x] Handle byes and withdrawals
 
 ### Feature 4: Polish
 - [ ] Add stage type badges/icons in results page
@@ -147,6 +147,113 @@ The placement-based mode now uses **dynamic scoring**:
 2. Stage breakdown shows placement with medal (🥇🥈🥉)
 3. Individual votes show placement number (#1, #2, etc.)
 4. **Scores automatically adjust** when participants join or leave
+
+---
+
+## Feature 3: Matchmaking Stage - Implementation Summary
+
+### What was implemented:
+
+1. **Matchmaking Types and Helpers** (`src/types/stage.js`)
+   - Added `TournamentFormat` type: `'single_elimination' | 'double_elimination' | 'round_robin'`
+   - Added `MatchmakingConfig` type with format and bestOf properties
+   - Added `Match` type for representing tournament matches
+   - Added helper functions:
+     - `getTournamentFormatLabel()`, `getTournamentFormatDescription()`, `getTournamentFormatIcon()`
+     - `calculateMatchmakingScore()` - Converts placement to score (1st=100, 2nd=60, 3rd-4th=30, 5th-8th=10)
+     - `generateSingleEliminationBracket()` - Creates single elimination bracket with bye handling
+     - `generateRoundRobinBracket()` - Creates round-robin schedule using circle method
+     - `generateBracket()` - Main bracket generation function
+     - `getRoundName()` - Gets round name (Final, Semifinal, etc.)
+     - `getPlacementFromMatches()` - Calculates placement from match results
+   - Added `getDefaultMatchmakingConfig()` function
+
+2. **Matchmaking Stage Config UI** (`src/components/stages/MatchmakingStageConfig.jsx`)
+   - Tournament format selector (Single Elimination, Double Elimination, Round Robin)
+   - Best of N selector (1, 3, 5, 7 games)
+   - Format description with features for each type
+   - Configuration summary display
+
+3. **Bracket Viewer Component** (`src/components/stages/BracketViewer.jsx`)
+   - Visual bracket display for single elimination tournaments
+   - Round robin view with standings table and match schedule
+   - Match cards showing participants, scores, and status
+   - Support for byes (automatic advancement)
+   - Winner highlighting
+   - Click-to-edit for pending matches (when editable)
+
+4. **Match Result Modal** (`src/components/stages/MatchResultModal.jsx`)
+   - Modal for recording match results
+   - Score inputs for both participants
+   - Automatic winner determination
+   - Best of N game tracking
+   - Validation to prevent ties
+
+5. **Matchmaking Service** (`src/services/matchmakingService.js`)
+   - `generateBracket()` - API call to generate bracket
+   - `getBracket()` - Fetch bracket data
+   - `recordMatchResult()` - Save match result
+   - `calculatePlacement()` - Calculate placement from matches
+   - `getTournamentProgress()` - Get completion statistics
+   - `isTournamentComplete()` - Check if tournament is finished
+   - `advanceWinner()` - Advance winner to next match
+
+6. **Database Updates** (`server/db.js`)
+   - Added `matchmaking_config` column to stages table
+   - Added `matches` table with:
+     - id, stage_id, round, match_number
+     - participant_a, participant_b
+     - score_a, score_b, winner, status
+     - next_match_id, is_bye
+   - Added indexes for matches table
+
+7. **Backend API** (`server/routes/matchmaking.js`)
+   - `POST /api/competitions/:id/stages/:stageId/bracket/generate` - Generate bracket
+   - `GET /api/competitions/:id/stages/:stageId/bracket` - Get bracket data
+   - `POST /api/competitions/:id/matches/:matchId/result` - Record match result
+   - `DELETE /api/competitions/:id/stages/:stageId/bracket` - Clear bracket
+   - Updated competitions routes to include matches in competition data
+
+8. **Scoring Service Updates** (`src/services/scoringService.js`)
+   - Added `calculateMatchmakingStageScore()` function
+   - Updated `calculateFinalScore()` to handle matchmaking stages
+   - Uses match results to determine placement and score
+
+9. **Competition Page Updates** (`src/pages/CompetitionPage.jsx`)
+   - Added matchmaking stages section
+   - Bracket generation button for creators
+   - Bracket viewer integration
+   - Match result modal integration
+   - Progress tracking for tournaments
+
+10. **Home Page Updates** (`src/pages/HomePage.jsx`)
+    - Added MatchmakingStageConfig to stage creation
+    - Handle matchmaking config changes
+
+### Usage Guide for Matchmaking Stages
+
+#### Creating a Competition with Matchmaking Stages
+
+1. Go to home page and create a competition
+2. For a stage, select **Type**: "⚔️ Matchmaking / 1v1"
+3. Configure the tournament:
+   - **Format**: Single Elimination, Double Elimination, or Round Robin
+   - **Best Of**: Number of games per match (1, 3, 5, 7)
+4. Create the competition
+
+#### Running a Tournament
+
+1. On the competition page, matchmaking stages appear with a "Generate Bracket" button
+2. Click "Generate Bracket" to create the tournament bracket
+3. Click on matches to record results
+4. Winners advance automatically in single elimination
+5. For round robin, all matches are scheduled upfront
+
+#### Viewing Results
+
+1. On the results page, matchmaking stages show with ⚔️ icon
+2. Stage breakdown shows tournament placement
+3. Final scores are calculated based on tournament finish position
 
 ---
 

@@ -130,6 +130,40 @@ function createTables(db) {
     } catch {
         // Column already exists, ignore error
     }
+    
+    // Migration: Add matchmaking_config column to stages table
+    try {
+        db.exec(`ALTER TABLE stages ADD COLUMN matchmaking_config TEXT`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Matches table for matchmaking stages
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS matches (
+            id TEXT PRIMARY KEY,
+            stage_id TEXT NOT NULL,
+            round INTEGER NOT NULL,
+            match_number INTEGER NOT NULL,
+            participant_a TEXT,
+            participant_b TEXT,
+            score_a INTEGER DEFAULT 0,
+            score_b INTEGER DEFAULT 0,
+            winner TEXT,
+            status TEXT DEFAULT 'pending',
+            next_match_id TEXT,
+            is_bye INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (stage_id) REFERENCES stages(id) ON DELETE CASCADE
+        )
+    `);
+    
+    // Create indexes for matches
+    db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_matches_stage ON matches(stage_id);
+        CREATE INDEX IF NOT EXISTS idx_matches_next ON matches(next_match_id);
+    `);
 }
 
 // Export singleton instance

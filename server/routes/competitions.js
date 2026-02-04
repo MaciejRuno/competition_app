@@ -68,13 +68,38 @@ router.get('/:id', (req, res) => {
             ...s,
             type: s.type || 'normal',
             allowParticipantScoring: s.allow_participant_scoring !== 0,
-            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null
+            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null,
+            matchmakingConfig: s.matchmaking_config ? JSON.parse(s.matchmaking_config) : null
+        }));
+        
+        // Get matches for matchmaking stages
+        const matchesRaw = db.prepare(`
+            SELECT m.* FROM matches m
+            JOIN stages s ON m.stage_id = s.id
+            WHERE s.competition_id = ?
+            ORDER BY m.round, m.match_number
+        `).all(id);
+        
+        const matches = matchesRaw.map(m => ({
+            id: m.id,
+            stageId: m.stage_id,
+            round: m.round,
+            matchNumber: m.match_number,
+            participantA: m.participant_a,
+            participantB: m.participant_b,
+            scoreA: m.score_a,
+            scoreB: m.score_b,
+            winner: m.winner,
+            status: m.status,
+            nextMatchId: m.next_match_id,
+            isBye: m.is_bye === 1
         }));
         
         res.json({
             ...competition,
             users,
-            stages
+            stages,
+            matches
         });
     } catch (error) {
         console.error('Error fetching competition:', error);
@@ -116,8 +141,8 @@ router.post('/', (req, res) => {
         
         // Insert stages
         const insertStage = db.prepare(`
-            INSERT INTO stages (id, competition_id, name, weight, max_score, type, allow_participant_scoring, ranking_config)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO stages (id, competition_id, name, weight, max_score, type, allow_participant_scoring, ranking_config, matchmaking_config)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         
         for (const stage of stageConfigs) {
@@ -130,7 +155,8 @@ router.post('/', (req, res) => {
                 100,
                 stage.type || 'normal',
                 stage.allowParticipantScoring !== false ? 1 : 0,
-                stage.rankingConfig ? JSON.stringify(stage.rankingConfig) : null
+                stage.rankingConfig ? JSON.stringify(stage.rankingConfig) : null,
+                stage.matchmakingConfig ? JSON.stringify(stage.matchmakingConfig) : null
             );
         }
         
@@ -141,13 +167,15 @@ router.post('/', (req, res) => {
             ...s,
             type: s.type || 'normal',
             allowParticipantScoring: s.allow_participant_scoring !== 0,
-            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null
+            rankingConfig: s.ranking_config ? JSON.parse(s.ranking_config) : null,
+            matchmakingConfig: s.matchmaking_config ? JSON.parse(s.matchmaking_config) : null
         }));
         
         res.status(201).json({
             ...competition,
             users: [],
-            stages
+            stages,
+            matches: []
         });
     } catch (error) {
         console.error('Error creating competition:', error);

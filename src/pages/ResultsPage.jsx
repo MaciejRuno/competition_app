@@ -285,6 +285,8 @@ const ResultsPage = () => {
                                         {entry.stageScores.map((stageScore) => {
                                             const stage = competition.stages.find(s => s.id === stageScore.stageId);
                                             const isRankingStage = stage?.type === 'ranking';
+                                            const isMatchmakingStage = stage?.type === 'matchmaking';
+                                            const hasPlacement = stageScore.placement !== null && stageScore.placement !== undefined;
                                             
                                             return (
                                             <React.Fragment key={stageScore.stageId}>
@@ -299,7 +301,7 @@ const ResultsPage = () => {
                                                         {getNormalizedWeight(stage)}%
                                                     </span>
                                                     <span className={styles.breakdownScore}>
-                                                        {isRankingStage && stageScore.placement ? (
+                                                        {(isRankingStage || isMatchmakingStage) && hasPlacement ? (
                                                             <span className={styles.placementBadge}>
                                                                 {getPlacementMedal(Math.round(stageScore.placement))}
                                                                 {' '}
@@ -315,7 +317,7 @@ const ResultsPage = () => {
                                                         )}
                                                     </span>
                                                     <span className={styles.breakdownVotes}>
-                                                        {stageScore.voteCount}
+                                                        {isMatchmakingStage ? '—' : stageScore.voteCount}
                                                     </span>
                                                 </div>
                                                 {/* Individual votes for this stage */}

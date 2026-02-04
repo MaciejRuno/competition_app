@@ -5,7 +5,8 @@
  */
 
 import * as apiClient from './apiClient';
-import { calculateRankingScore } from '@/types/stage';
+import { calculateRankingScore, calculateMatchmakingScore } from '@/types/stage';
+import { calculatePlacement } from './matchmakingService';
 
 /**
  * Get the weight type classification
@@ -132,6 +133,16 @@ export function calculateStageScore(votes, participants, stageId, targetId, stag
         };
     }
     
+    // Handle matchmaking stages
+    if (stage && stage.type === 'matchmaking') {
+        // For matchmaking stages, scores are calculated from tournament placement
+        // using the same dynamic scoring as ranking stages:
+        // 1st place = 100, last place = 0, steps = 100 / (participantCount - 1)
+        // The actual placement calculation is done in calculateFinalScore using
+        // the competition.matches array
+        return { score: null, voteCount: 0, placement: null };
+    }
+    
     // Normal stages - calculate weighted average of scores (0-100)
     let weightedSum = 0;
     let totalWeight = 0;
@@ -177,13 +188,31 @@ export function calculateFinalScore(competition, participantId) {
     let totalVotes = 0;
     
     for (const stage of stages) {
-        const { score, voteCount, placement } = calculateStageScore(
-            votes || [],
-            participants || [],
-            stage.id,
-            participantId,
-            stage
-        );
+        let score, voteCount, placement;
+        
+        // Handle matchmaking stages differently
+        if (stage.type === 'matchmaking') {
+            const matchmakingResult = calculateMatchmakingStageScore(
+                competition.matches || [],
+                participantId,
+                stage,
+                participants || []
+            );
+            score = matchmakingResult.score;
+            placement = matchmakingResult.placement;
+            voteCount = 0; // No votes for matchmaking stages
+        } else {
+            const result = calculateStageScore(
+                votes || [],
+                participants || [],
+                stage.id,
+                participantId,
+                stage
+            );
+            score = result.score;
+            voteCount = result.voteCount;
+            placement = result.placement;
+        }
         
         const weight = weights.get(stage.id) || 0;
         const weightedScore = score !== null ? score * weight : 0;
@@ -358,6 +387,51 @@ export function getVotingProgress(votes, voterId, stages, participants) {
     };
 }
 
+/**
+ * Calculate matchmaking score for a participant
+ * Uses dynamic placement scoring: 1st=100, last=0, evenly distributed
+ * @param {Object[]} matches - Array of match objects
+ * @param {string} participantId - Participant ID
+ * @param {Object} stage - Stage object with matchmaking config
+ * @param {Object[]} participants - Array of all participants
+ * @returns {Object} { score: number|null, placement: number|null }
+ */
+export function calculateMatchmakingStageScore(matches, participantId, stage, participants = []) {
+    if (!matches || matches.length === 0) {
+        return { score: null, placement: null };
+    }
+    
+    // Filter matches for this stage
+    const stageMatches = matches.filter(m => m.stageId === stage.id);
+    if (stageMatches.length === 0) {
+        return { score: null, placement: null };
+    }
+    
+    // Calculate placement from matches
+    const format = stage.matchmakingConfig?.format || 'single_elimination';
+    const placement = calculatePlacement(stageMatches, participantId, format);
+    
+    if (placement === null) {
+        return { score: null, placement: null };
+    }
+    
+    // Count eligible participants (non-guest participants)
+    const eligibleParticipants = participants.filter(p => 
+        !p.isGuest && p.isParticipant !== false
+    );
+    const participantCount = eligibleParticipants.length;
+    
+    // Use dynamic placement scoring: 1st=100, last=0, evenly distributed steps
+    // Same logic as ranking stages with placement method
+    const score = calculateRankingScore(
+        placement,
+        'placement', // Use placement method for dynamic scoring
+        { participantCount }
+    );
+    
+    return { score, placement };
+}
+
 export default {
     getWeightType,
     formatWeight,
@@ -369,5 +443,6 @@ export default {
     getParticipantStageBreakdown,
     getParticipantVoteCount,
     hasReceivedVotes,
-    getVotingProgress
+    getVotingProgress,
+    calculateMatchmakingStageScore
 };

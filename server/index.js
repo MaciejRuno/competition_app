@@ -8,6 +8,7 @@ import { initDatabase } from './db.js';
 import competitionsRouter from './routes/competitions.js';
 import votesRouter from './routes/votes.js';
 import scoresRouter from './routes/scores.js';
+import matchmakingRouter from './routes/matchmaking.js';
 
 // Load environment variables
 const __filename = fileURLToPath(import.meta.url);
@@ -43,6 +44,7 @@ app.use((req, res, next) => {
 
 // Routes
 app.use('/api/competitions', competitionsRouter);
+app.use('/api/competitions', matchmakingRouter);
 app.use('/api/votes', votesRouter);
 app.use('/api/scores', scoresRouter);
 

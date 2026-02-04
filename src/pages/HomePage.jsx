@@ -27,9 +27,11 @@ import {
     getStageTypeDescription,
     DEFAULT_ALLOW_PARTICIPANT_SCORING,
     DEFAULT_RANKING_METHOD,
-    DEFAULT_PLACEMENT_DECREMENT
+    DEFAULT_PLACEMENT_DECREMENT,
+    getDefaultMatchmakingConfig
 } from '@/types/stage';
 import RankingStageConfig from '@/components/stages/RankingStageConfig';
+import MatchmakingStageConfig from '@/components/stages/MatchmakingStageConfig';
 
 /**
  * Home Page - Create Competition and Browse Joinable Competitions
@@ -221,6 +223,11 @@ const HomePage = () => {
                 updates.rankingConfig = getDefaultRankingConfig();
             }
             
+            // Add default matchmaking config when switching to matchmaking type
+            if (type === 'matchmaking' && !s.matchmakingConfig) {
+                updates.matchmakingConfig = getDefaultMatchmakingConfig();
+            }
+            
             return { ...s, ...updates };
         }));
     };
@@ -228,6 +235,12 @@ const HomePage = () => {
     const handleRankingConfigChange = (stageId, rankingConfig) => {
         setStages(prev => prev.map(s => 
             s.id === stageId ? { ...s, rankingConfig } : s
+        ));
+    };
+
+    const handleMatchmakingConfigChange = (stageId, matchmakingConfig) => {
+        setStages(prev => prev.map(s => 
+            s.id === stageId ? { ...s, matchmakingConfig } : s
         ));
     };
 
@@ -303,7 +316,8 @@ const HomePage = () => {
                 order: idx,
                 type: s.type,
                 allowParticipantScoring: s.allowParticipantScoring,
-                rankingConfig: s.rankingConfig
+                rankingConfig: s.rankingConfig,
+                matchmakingConfig: s.matchmakingConfig
             }));
             
             const competition = await CompetitionService.createCompetition({
@@ -644,6 +658,14 @@ const HomePage = () => {
                                                 <RankingStageConfig
                                                     config={stage.rankingConfig || getDefaultRankingConfig()}
                                                     onChange={(config) => handleRankingConfigChange(stage.id, config)}
+                                                />
+                                            )}
+
+                                            {/* Matchmaking Stage Configuration */}
+                                            {stage.type === 'matchmaking' && (
+                                                <MatchmakingStageConfig
+                                                    config={stage.matchmakingConfig || getDefaultMatchmakingConfig()}
+                                                    onChange={(config) => handleMatchmakingConfigChange(stage.id, config)}
                                                 />
                                             )}
                                             
