@@ -49,14 +49,31 @@ function calculateWeightedVoteAverage(votes, guestWeight = DEFAULT_GUEST_WEIGHT)
 }
 
 /**
- * Calculate weighted score for a stage
+ * Calculate normalized weights for stages
+ * Weights are normalized to sum to 1.0 (100%)
+ * @param {Object[]} stages - Array of stage objects with weight property
+ * @returns {Map<string, number>} Map of stageId to normalized weight (0-1)
+ */
+function calculateNormalizedWeights(stages) {
+    const totalWeight = stages.reduce((sum, s) => sum + Math.abs(s.weight || 0), 0);
+    if (totalWeight === 0) {
+        return new Map(stages.map(s => [s.id, 0]));
+    }
+    return new Map(stages.map(s => {
+        const rawWeight = s.weight || 0;
+        return [s.id, rawWeight / totalWeight];
+    }));
+}
+
+/**
+ * Calculate weighted score for a stage using normalized weight
  * Handles negative weights correctly (penalty stages)
  * @param {number} averageScore - Average vote score
- * @param {number} weight - Stage weight (can be negative)
+ * @param {number} normalizedWeight - Normalized stage weight (0-1, can be negative)
  * @returns {number} Weighted score
  */
-function calculateWeightedScore(averageScore, weight) {
-    return averageScore * weight;
+function calculateWeightedScore(averageScore, normalizedWeight) {
+    return averageScore * normalizedWeight;
 }
 
 /**
@@ -92,6 +109,9 @@ router.get('/competition/:competitionId', (req, res) => {
         const hasNonZeroWeights = stages.some(s => s.weight !== 0);
         const totalAbsWeight = stages.reduce((sum, s) => sum + Math.abs(s.weight), 0);
         
+        // Calculate normalized weights for stages
+        const normalizedWeights = calculateNormalizedWeights(stages);
+        
         // Get competition guest weight (default to 0.5 if not set)
         const competitionGuestWeight = competition.guestWeight ?? DEFAULT_GUEST_WEIGHT;
         
@@ -109,13 +129,14 @@ router.get('/competition/:competitionId', (req, res) => {
                 // Calculate weighted average score considering guest/participant status
                 const { averageScore, voteCount } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
                 
-                // Calculate weighted score (handles negative weights)
-                const weightedScore = calculateWeightedScore(averageScore, stage.weight);
+                // Calculate weighted score using normalized weight
+                const normalizedWeight = normalizedWeights.get(stage.id) || 0;
+                const weightedScore = calculateWeightedScore(averageScore, normalizedWeight);
                 
                 return {
                     stageId: stage.id,
                     stageName: stage.name,
-                    weight: stage.weight,
+                    weight: normalizedWeight,
                     maxScore: stage.max_score,
                     votesCount: voteCount,
                     averageScore: Number(averageScore.toFixed(2)),
@@ -138,22 +159,24 @@ router.get('/competition/:competitionId', (req, res) => {
             );
             
             // Calculate normalized score (0-100 scale) for comparison
-            // This accounts for the total possible range based on absolute weights
+            // This accounts for the total possible range based on normalized weights
             let normalizedScore = null;
             if (hasNonZeroWeights && totalAbsWeight > 0) {
-                // Max possible score per stage is maxScore * weight
+                // Max possible score per stage is maxScore * normalizedWeight
                 // For negative weights, the "best" is 0 votes, so max is 0
                 // For positive weights, the best is maxScore votes
                 const maxPossibleScore = stages.reduce((sum, s) => {
                     if (s.weight > 0) {
-                        return sum + (s.max_score * s.weight);
+                        const normWeight = normalizedWeights.get(s.id) || 0;
+                        return sum + (s.max_score * normWeight);
                     }
                     return sum; // Negative weight stages can't contribute positively
                 }, 0);
                 
                 const minPossibleScore = stages.reduce((sum, s) => {
                     if (s.weight < 0) {
-                        return sum + (s.max_score * s.weight); // This will be negative
+                        const normWeight = normalizedWeights.get(s.id) || 0;
+                        return sum + (s.max_score * normWeight); // This will be negative
                     }
                     return sum;
                 }, 0);
@@ -237,6 +260,9 @@ router.get('/user/:userId', (req, res) => {
         // Get competition guest weight (default to 0.5 if not set)
         const competitionGuestWeight = user.guestWeight ?? DEFAULT_GUEST_WEIGHT;
         
+        // Calculate normalized weights for stages
+        const normalizedWeights = calculateNormalizedWeights(stages);
+        
         // Calculate scores for each stage
         const stageScores = stages.map(stage => {
             const votes = db.prepare(`
@@ -248,12 +274,13 @@ router.get('/user/:userId', (req, res) => {
             
             const { averageScore } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
             
-            const weightedScore = calculateWeightedScore(averageScore, stage.weight);
+            const normalizedWeight = normalizedWeights.get(stage.id) || 0;
+            const weightedScore = calculateWeightedScore(averageScore, normalizedWeight);
             
             return {
                 stageId: stage.id,
                 stageName: stage.name,
-                weight: stage.weight,
+                weight: normalizedWeight,
                 maxScore: stage.max_score,
                 votesCount: votes.length,
                 averageScore: Number(averageScore.toFixed(2)),
@@ -302,6 +329,17 @@ router.get('/stage/:stageId', (req, res) => {
             return res.status(404).json({ error: 'Stage not found' });
         }
         
+        // Get all stages for this competition to calculate normalized weights
+        const stages = db.prepare(`
+            SELECT id, name, weight, max_score 
+            FROM stages 
+            WHERE competition_id = ?
+        `).all(stage.competition_id);
+        
+        // Calculate normalized weights for all stages
+        const normalizedWeights = calculateNormalizedWeights(stages);
+        const normalizedWeight = normalizedWeights.get(stageId) || 0;
+        
         // Get all non-guest users in this competition
         const users = db.prepare(`
             SELECT id, nickname FROM users 
@@ -322,7 +360,7 @@ router.get('/stage/:stageId', (req, res) => {
             
             const { averageScore } = calculateWeightedVoteAverage(votes, competitionGuestWeight);
             
-            const weightedScore = calculateWeightedScore(averageScore, stage.weight);
+            const weightedScore = calculateWeightedScore(averageScore, normalizedWeight);
             
             return {
                 userId: user.id,
@@ -339,7 +377,7 @@ router.get('/stage/:stageId', (req, res) => {
         res.json({
             stageId,
             stageName: stage.name,
-            weight: stage.weight,
+            weight: normalizedWeight,
             maxScore: stage.max_score,
             weightType: stage.weight < 0 ? 'penalty' : stage.weight > 0 ? 'bonus' : 'neutral',
             competitionId: stage.competition_id,
