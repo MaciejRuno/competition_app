@@ -226,6 +226,27 @@
     font-weight: 500;
 }
 
+.participantBadges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.participantBadge {
+    font-size: 0.875rem;
+    padding: 6px 14px;
+    background: #ebf8ff;
+    color: #2b6cb0;
+    border-radius: 16px;
+    font-weight: 500;
+    border: 1px solid #bee3f8;
+}
+
 .lobbyActions {
     display: flex;
     flex-direction: column;

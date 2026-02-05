@@ -52,7 +52,7 @@ import HomePage from '@/pages/HomePage';
 describe('HomePage', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        sessionStorage.clear();
+        localStorage.clear();
         idCounter = 0; // Reset ID counter
     });
 

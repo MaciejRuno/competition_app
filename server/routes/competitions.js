@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 
 const router = Router();
 
@@ -188,11 +189,11 @@ router.post('/', (req, res) => {
  * POST /api/competitions/:id/join
  * Join a competition as a participant or guest
  */
-router.post('/:id/join', (req, res) => {
+router.post('/:id/join', async (req, res) => {
     try {
         const db = req.db;
         const { id } = req.params;
-        const { nickname, isGuest } = req.body;
+        const { nickname, isGuest, password, registeredUserId } = req.body;
         
         const trimmedNickname = nickname ? nickname.trim() : '';
         const isGuestFlag = isGuest ? 1 : 0;
@@ -218,7 +219,7 @@ router.post('/:id/join', (req, res) => {
             });
         }
         
-        // For non-guests, check if nickname is already taken
+        // For non-guests, check if nickname is already taken in this competition
         if (!isGuest && trimmedNickname.length > 0) {
             const existingUser = db.prepare(`
                 SELECT * FROM users WHERE competition_id = ? AND nickname = ? AND is_guest = 0
@@ -231,6 +232,38 @@ router.post('/:id/join', (req, res) => {
                     isGuest: existingUser.is_guest === 1,
                     isParticipant: existingUser.is_guest !== 1 
                 });
+            }
+        }
+        
+        // Check if nickname is registered (reserved)
+        if (!isGuest && trimmedNickname.length > 0) {
+            const registeredUser = db.prepare(`
+                SELECT * FROM registered_users WHERE nickname = ?
+            `).get(trimmedNickname);
+            
+            if (registeredUser) {
+                // Check if the user is authenticated as the owner of this nickname
+                let isAuthenticated = false;
+                
+                // Option 1: Check if registeredUserId matches the registered user
+                if (registeredUserId && registeredUserId === registeredUser.id) {
+                    isAuthenticated = true;
+                }
+                
+                // Option 2: Verify password if provided
+                if (!isAuthenticated && password) {
+                    isAuthenticated = await bcrypt.compare(password, registeredUser.password_hash);
+                }
+                
+                if (!isAuthenticated) {
+                    return res.status(403).json({
+                        error: 'This nickname is reserved. Please provide the password to use it.',
+                        isReserved: true,
+                        requiresAuth: true
+                    });
+                }
+                
+                // User is authenticated - allow joining with reserved nickname
             }
         }
         

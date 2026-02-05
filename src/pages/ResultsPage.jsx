@@ -47,8 +47,8 @@ const ResultsPage = () => {
             setCompetition(transformedData);
             
             // Get current participant ID from session storage
-            const storedId = sessionStorage.getItem(`competition_${id}_participant`)
-                || sessionStorage.getItem(`competition_${id}_user`);
+            const storedId = localStorage.getItem(`competition_${id}_participant`)
+                || localStorage.getItem(`competition_${id}_user`);
             if (storedId) {
                 setCurrentParticipantId(storedId);
             }

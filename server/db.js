@@ -179,6 +179,23 @@ function createTables(db) {
         CREATE INDEX IF NOT EXISTS idx_matches_stage ON matches(stage_id);
         CREATE INDEX IF NOT EXISTS idx_matches_next ON matches(next_match_id);
     `);
+    
+    // Registered users table for nickname reservation
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS registered_users (
+            id TEXT PRIMARY KEY,
+            nickname TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            email TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+    
+    // Create index for nickname lookups
+    db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_registered_users_nickname ON registered_users(nickname);
+    `);
 }
 
 // Export singleton instance

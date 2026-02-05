@@ -15,8 +15,13 @@ import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import PersonIcon from '@mui/icons-material/Person';
+import LogoutIcon from '@mui/icons-material/Logout';
+import Chip from '@mui/material/Chip';
+
+
+import AuthModal from '@/components/auth/AuthModal';
+import AuthService from '@/services/authService';
 
 /**
  * Header component for navigation and branding
@@ -30,12 +35,13 @@ const Header = ({
     className = ''
 }) => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [authModalOpen, setAuthModalOpen] = useState(false);
+    const [authMode, setAuthMode] = useState('login');
+    const [currentUser, setCurrentUser] = useState(() => AuthService.getCurrentUser());
     const location = useLocation();
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
     const handleMobileMenuToggle = () => {
-        setMobileMenuOpen(!mobileMenuOpen);
+        setMobileMenuOpen(prev => !prev);
     };
 
     const handleMobileMenuClose = () => {
@@ -44,66 +50,132 @@ const Header = ({
 
     const isActive = (path) => location.pathname === path;
 
+    const handleLoginClick = () => {
+        setAuthMode('login');
+        setAuthModalOpen(true);
+    };
+
+    const handleRegisterClick = () => {
+        setAuthMode('register');
+        setAuthModalOpen(true);
+    };
+
+    const handleAuthModalClose = (success) => {
+        setAuthModalOpen(false);
+        if (success) {
+            setCurrentUser(AuthService.getCurrentUser());
+        }
+    };
+
+    const handleLogout = () => {
+        AuthService.logout();
+        setCurrentUser(null);
+    };
+
     const navLinks = [
         { path: '/', label: 'Create Competition' },
     ];
 
     return (
-        <AppBar 
-            position="static" 
-            className={className}
-            elevation={1}
-        >
-            <Toolbar>
-                {/* Logo Section */}
-                <EmojiEventsIcon sx={{ mr: 1 }} />
-                <Typography
-                    variant="h6"
-                    component={Link}
-                    to="/"
-                    sx={{
-                        flexGrow: 1,
-                        textDecoration: 'none',
-                        color: 'inherit',
-                        display: 'flex',
-                        alignItems: 'center',
-                    }}
-                >
-                    {logo}
-                </Typography>
+        <>
+            <AppBar 
+                position="static" 
+                className={className}
+                elevation={1}
+            >
+                <Toolbar>
+                    {/* Logo Section */}
+                    <EmojiEventsIcon sx={{ mr: 1 }} />
+                    <Typography
+                        variant="h6"
+                        component={Link}
+                        to="/"
+                        sx={{
+                            flexGrow: 1,
+                            textDecoration: 'none',
+                            color: 'inherit',
+                            display: 'flex',
+                            alignItems: 'center',
+                        }}
+                    >
+                        {logo}
+                    </Typography>
 
-                {/* Desktop Navigation */}
-                <Box sx={{ display: { xs: 'none', sm: 'flex' }, gap: 1 }}>
-                    {navLinks.map((link) => (
-                        <Button
-                            key={link.path}
-                            component={Link}
-                            to={link.path}
-                            color="inherit"
-                            className={isActive(link.path) ? 'header__nav--active' : ''}
-                            sx={{
-                                fontWeight: isActive(link.path) ? 600 : 400,
-                                borderBottom: isActive(link.path) ? 2 : 0,
-                                borderRadius: 0,
-                                borderColor: 'currentColor',
-                            }}
-                        >
-                            {link.label}
-                        </Button>
-                    ))}
-                </Box>
+                    {/* Desktop Navigation */}
+                    <Box sx={{ display: { xs: 'none', sm: 'flex' }, gap: 1, alignItems: 'center' }}>
+                        {navLinks.map((link) => (
+                            <Button
+                                key={link.path}
+                                component={Link}
+                                to={link.path}
+                                color="inherit"
+                                className={isActive(link.path) ? 'header__nav--active' : ''}
+                                sx={{
+                                    fontWeight: isActive(link.path) ? 600 : 400,
+                                    borderBottom: isActive(link.path) ? 2 : 0,
+                                    borderRadius: 0,
+                                    borderColor: 'currentColor',
+                                }}
+                            >
+                                {link.label}
+                            </Button>
+                        ))}
 
-                {/* Mobile Menu Button */}
-                <IconButton
-                    color="inherit"
-                    aria-label="Toggle navigation menu"
-                    aria-expanded={mobileMenuOpen}
-                    edge="end"
-                    onClick={handleMobileMenuToggle}
-                    sx={{ display: { sm: 'none' } }}
-                >
-                    {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
-                </IconButton>
+                        {/* Auth Buttons / User Info */}
+                        {currentUser ? (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 2 }}>
+                                <Chip
+                                    icon={<PersonIcon />}
+                                    label={currentUser.nickname}
+                                    color="primary"
+                                    variant="outlined"
+                                    size="small"
+                                    sx={{ color: 'inherit', borderColor: 'rgba(255,255,255,0.5)' }}
+                                />
+                                <Button
+                                    color="inherit"
+                                    onClick={handleLogout}
+                                    size="small"
+                                    startIcon={<LogoutIcon />}
+                                    sx={{ minWidth: 'auto' }}
+                                >
+                                    Logout
+                                </Button>
+                            </Box>
+                        ) : (
+                            <Box sx={{ display: 'flex', gap: 1, ml: 2 }}>
+                                <Button
+                                    color="inherit"
+                                    onClick={handleLoginClick}
+                                    size="small"
+                                >
+                                    Login
+                                </Button>
+                                <Button
+                                    color="inherit"
+                                    onClick={handleRegisterClick}
+                                    size="small"
+                                    variant="outlined"
+                                    sx={{ borderColor: 'rgba(255,255,255,0.5)' }}
+                                >
+                                    Register
+                                </Button>
+                            </Box>
+                        )}
+                    </Box>
+
+                    {/* Mobile Menu Button */}
+                    <IconButton
+                        color="inherit"
+                        aria-label="Toggle navigation menu"
+                        aria-expanded={mobileMenuOpen}
+                        edge="end"
+                        onClick={handleMobileMenuToggle}
+                        sx={{ display: { sm: 'none' } }}
+                    >
+                        {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
+                    </IconButton>
+                </Toolbar>
 
                 {/* Mobile Navigation Drawer */}
                 <Drawer
@@ -129,11 +201,55 @@ const Header = ({
                                     </ListItemButton>
                                 </ListItem>
                             ))}
+                            
+                            <ListItem sx={{ mt: 2, borderTop: 1, borderColor: 'divider' }}>
+                                <ListItemText 
+                                    primary="Account" 
+                                    primaryTypographyProps={{ variant: 'caption', color: 'text.secondary' }}
+                                />
+                            </ListItem>
+                            
+                            {currentUser ? (
+                                <>
+                                    <ListItem disablePadding>
+                                        <ListItemButton disabled>
+                                            <PersonIcon fontSize="small" sx={{ mr: 1 }} />
+                                            <ListItemText primary={currentUser.nickname} />
+                                        </ListItemButton>
+                                    </ListItem>
+                                    <ListItem disablePadding>
+                                        <ListItemButton onClick={() => { handleLogout(); handleMobileMenuClose(); }}>
+                                            <LogoutIcon fontSize="small" sx={{ mr: 1 }} />
+                                            <ListItemText primary="Logout" />
+                                        </ListItemButton>
+                                    </ListItem>
+                                </>
+                            ) : (
+                                <>
+                                    <ListItem disablePadding>
+                                        <ListItemButton onClick={() => { handleLoginClick(); handleMobileMenuClose(); }}>
+                                            <ListItemText primary="Login" />
+                                        </ListItemButton>
+                                    </ListItem>
+                                    <ListItem disablePadding>
+                                        <ListItemButton onClick={() => { handleRegisterClick(); handleMobileMenuClose(); }}>
+                                            <ListItemText primary="Register" />
+                                        </ListItemButton>
+                                    </ListItem>
+                                </>
+                            )}
                         </List>
                     </Box>
                 </Drawer>
-            </Toolbar>
-        </AppBar>
+            </AppBar>
+
+            {/* Auth Modal */}
+            <AuthModal
+                open={authModalOpen}
+                onClose={handleAuthModalClose}
+                initialMode={authMode}
+            />
+        </>
     );
 };
 

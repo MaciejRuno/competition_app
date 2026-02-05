@@ -57,17 +57,34 @@ class CompetitionService {
      * @param {string} competitionId - Competition ID
      * @param {string} nickname - User nickname
      * @param {boolean} isGuest - Whether joining as guest
+     * @param {string} password - Optional password for reserved nicknames
+     * @param {string} registeredUserId - Optional registered user ID for authenticated users
      * @returns {Promise<Object>} User object
      */
-    static async joinCompetition(competitionId, nickname, isGuest = false) {
+    static async joinCompetition(competitionId, nickname, isGuest = false, password = null, registeredUserId = null) {
         try {
             const data = await apiClient.post(
                 `${this.BASE_URL}/${competitionId}/join`,
-                { nickname, isGuest }
+                { nickname, isGuest, password, registeredUserId }
             );
             return data;
         } catch (error) {
             console.error('Error joining competition:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Check if a nickname is reserved (registered)
+     * @param {string} nickname - Nickname to check
+     * @returns {Promise<Object>} Check result with isReserved flag
+     */
+    static async checkNicknameReserved(nickname) {
+        try {
+            const data = await apiClient.get(`/auth/check/${encodeURIComponent(nickname)}`);
+            return data;
+        } catch (error) {
+            console.error('Error checking nickname:', error);
             throw error;
         }
     }

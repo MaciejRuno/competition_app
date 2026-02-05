@@ -9,6 +9,7 @@ import competitionsRouter from './routes/competitions.js';
 import votesRouter from './routes/votes.js';
 import scoresRouter from './routes/scores.js';
 import matchmakingRouter from './routes/matchmaking.js';
+import authRouter from './routes/auth.js';
 
 // Load environment variables
 const __filename = fileURLToPath(import.meta.url);
@@ -47,6 +48,7 @@ app.use('/api/competitions', competitionsRouter);
 app.use('/api/competitions', matchmakingRouter);
 app.use('/api/votes', votesRouter);
 app.use('/api/scores', scoresRouter);
+app.use('/api/auth', authRouter);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

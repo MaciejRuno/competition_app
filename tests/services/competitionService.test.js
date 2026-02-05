@@ -136,7 +136,7 @@ describe('CompetitionService', () => {
                 '/api/competitions/comp1/join',
                 expect.objectContaining({
                     method: 'POST',
-                    body: JSON.stringify({ nickname: 'testuser', isGuest: false })
+                    body: JSON.stringify({ nickname: 'testuser', isGuest: false, password: null, registeredUserId: null })
                 })
             );
             expect(result).toEqual(mockResponse);
@@ -155,7 +155,7 @@ describe('CompetitionService', () => {
                 '/api/competitions/comp1/join',
                 expect.objectContaining({
                     method: 'POST',
-                    body: JSON.stringify({ nickname: 'guestuser', isGuest: true })
+                    body: JSON.stringify({ nickname: 'guestuser', isGuest: true, password: null, registeredUserId: null })
                 })
             );
             expect(result).toEqual(mockResponse);
