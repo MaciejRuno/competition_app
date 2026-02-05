@@ -60,6 +60,7 @@ const Input = ({
     multiline = false,
     rows = 1,
     maxRows = 4,
+    readOnly = false,
 }) => {
     const [internalValue, setInternalValue] = useState(defaultValue);
     const [isFocused, setIsFocused] = useState(false);
@@ -120,6 +121,7 @@ const Input = ({
     if (max !== null) inputProps.max = max;
     if (step !== null) inputProps.step = step;
     if (pattern) inputProps.pattern = pattern;
+    if (readOnly) inputProps.readOnly = true;
 
     const displayError = showError && (isInvalid || errorMessage);
 
@@ -197,6 +199,7 @@ Input.propTypes = {
     multiline: PropTypes.bool,
     rows: PropTypes.number,
     maxRows: PropTypes.number,
+    readOnly: PropTypes.bool,
 };
 
 export default Input;

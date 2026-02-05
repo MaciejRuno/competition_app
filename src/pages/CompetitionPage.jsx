@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
@@ -6,6 +6,7 @@ import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import CompetitionService from '@/services/competitionService';
+import AuthService from '@/services/authService';
 import VoteService from '@/services/voteService';
 import { voteQueue } from '@/services/voteQueueService';
 import { getVotingProgress } from '@/services/scoringService';
@@ -13,12 +14,14 @@ import { getStageTypeIcon, getStageTypeLabel } from '@/types/stage';
 import RankingInput from '@/components/stages/RankingInput';
 import BracketViewer from '@/components/stages/BracketViewer';
 import MatchResultModal from '@/components/stages/MatchResultModal';
+import PasswordPromptModal from '@/components/auth/PasswordPromptModal';
 import { 
     generateBracket, 
     recordMatchResult, 
     getTournamentProgress,
     isTournamentComplete
 } from '@/services/matchmakingService';
+import { debounce } from '@/utils/helpers';
 
 import styles from './CompetitionPage.module.css';
 
@@ -40,9 +43,46 @@ const CompetitionPage = () => {
     const [joinNickname, setJoinNickname] = useState('');
     const [joinError, setJoinError] = useState('');
 
+    // Nickname reservation check state
+    const [nicknameCheck, setNicknameCheck] = useState({
+        isReserved: false,
+        isOwnNickname: false,
+        isChecking: false
+    });
+
+    // Track auth state
+    const [authState, setAuthState] = useState(() => AuthService.getCurrentUser());
+    const isLoggedIn = !!authState;
+    const loggedInUser = authState;
+
+    // Password prompt modal state for reserved nicknames
+    const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+    const [pendingJoinAsGuest, setPendingJoinAsGuest] = useState(false);
+
+    // Subscribe to auth state changes
+    useEffect(() => {
+        const unsubscribe = AuthService.onAuthStateChange((user) => {
+            setAuthState(user);
+            if (user && showJoinModal) {
+                // User logged in while join modal is open - auto-fill nickname
+                setJoinNickname(user.nickname);
+                checkNicknameReservation(user.nickname);
+            } else if (!user && showJoinModal) {
+                // User logged out while join modal is open - clear nickname
+                setJoinNickname('');
+                setNicknameCheck({ isReserved: false, isOwnNickname: false, isChecking: false });
+            }
+        });
+        return unsubscribe;
+    }, [showJoinModal]);
+
     // Delete modal state
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+
+    // Copy fallback modal state
+    const [showCopyFallbackModal, setShowCopyFallbackModal] = useState(false);
+    const [fallbackLink, setFallbackLink] = useState('');
     
     // Votes state
     const [votes, setVotes] = useState({}); // { [stageId_participantId]: score }
@@ -80,20 +120,26 @@ const CompetitionPage = () => {
                 
                 // Check if user already has a participant ID for this competition
                 // Check both keys for backward compatibility: _participant (new) and _user (legacy)
-                let storedId = sessionStorage.getItem(`competition_${id}_participant`);
+                let storedId = localStorage.getItem(`competition_${id}_participant`);
                 if (!storedId) {
-                    storedId = sessionStorage.getItem(`competition_${id}_user`);
+                    storedId = localStorage.getItem(`competition_${id}_user`);
                 }
                 
                 if (storedId && transformedData.participants.some(p => p.id === storedId)) {
                     setCurrentParticipantId(storedId);
                     // Migrate legacy key to new key if needed
-                    if (!sessionStorage.getItem(`competition_${id}_participant`)) {
-                        sessionStorage.setItem(`competition_${id}_participant`, storedId);
+                    if (!localStorage.getItem(`competition_${id}_participant`)) {
+                        localStorage.setItem(`competition_${id}_participant`, storedId);
                     }
                 } else {
                     // New user - show join modal
                     setShowJoinModal(true);
+                    // Auto-fill nickname if user is logged in
+                    const currentUser = AuthService.getCurrentUser();
+                    if (currentUser) {
+                        setJoinNickname(currentUser.nickname);
+                        checkNicknameReservation(currentUser.nickname);
+                    }
                 }
                 
                 // Load current user's votes from API
@@ -155,6 +201,34 @@ const CompetitionPage = () => {
         }
     }, [votes, competition, currentParticipantId, isCreatorCheck]);
 
+    // Force immediate nickname check
+    const forceNicknameCheck = async (name) => {
+        const trimmedName = name.trim();
+        if (trimmedName.length < 2) {
+            setNicknameCheck({ isReserved: false, isOwnNickname: false, isChecking: false });
+            return { isReserved: false, isOwnNickname: false };
+        }
+
+        setNicknameCheck(prev => ({ ...prev, isChecking: true }));
+        
+        try {
+            const result = await AuthService.checkNickname(trimmedName);
+            const currentUser = AuthService.getCurrentUser();
+            const isOwnNickname = currentUser && currentUser.nickname === trimmedName;
+            
+            const checkResult = {
+                isReserved: result.isRegistered,
+                isOwnNickname,
+                isChecking: false
+            };
+            setNicknameCheck(checkResult);
+            return checkResult;
+        } catch {
+            setNicknameCheck({ isReserved: false, isOwnNickname: false, isChecking: false });
+            return { isReserved: false, isOwnNickname: false };
+        }
+    };
+
     // Handle joining as participant or guest
     const handleJoin = async (asGuest = false) => {
         if (!asGuest && !joinNickname.trim()) {
@@ -167,49 +241,120 @@ const CompetitionPage = () => {
             return;
         }
         
+        // Force an immediate check if nickname hasn't been checked yet or is currently checking
+        let currentCheck = nicknameCheck;
+        if (joinNickname.trim().length >= 2 && (!nicknameCheck.isReserved || nicknameCheck.isChecking)) {
+            currentCheck = await forceNicknameCheck(joinNickname);
+        }
+        
+        // Check if nickname is reserved and not owned by current user
+        if (currentCheck.isReserved && !currentCheck.isOwnNickname) {
+            setJoinError('This nickname is reserved. Please login or use a different nickname.');
+            return;
+        }
+        
         // Join via API (both guests and participants)
         try {
-            const nickname = joinNickname.trim();
-            const user = await CompetitionService.joinCompetition(id, nickname, asGuest);
-            
-            // The server returns the user with a persistent ID
-            setCurrentParticipantId(user.id);
-            sessionStorage.setItem(`competition_${id}_participant`, user.id);
-            
-            // Refresh competition data to include the new participant
-            const data = await CompetitionService.getCompetitionById(id);
-            const transformedData = {
-                ...data,
-                participants: data.users || [],
-                votes: data.votes || [],
-                matches: data.matches || []
-            };
-            setCompetition(transformedData);
-            
-            // Load the new user's votes
-            try {
-                const userVotes = await VoteService.getUserVotesForCompetition(user.id, id);
-                const existingVotes = {};
-                userVotes.forEach(vote => {
-                    existingVotes[`${vote.stage_id}_${vote.target_id}`] = vote.score;
-                });
-                setVotes(existingVotes);
-            } catch {
-                // Silently ignore vote fetch errors
-                setVotes({});
-            }
-            
-            setShowJoinModal(false);
-            setJoinNickname(''); // Clear nickname for next time
+            await performJoin(asGuest);
         } catch (error) {
             console.error('Failed to join competition:', error);
-            setJoinError('Failed to join. Please try again.');
+            const errorMessage = error.message || 'Failed to join. Please try again.';
+            
+            // Check if this is a reserved nickname error
+            if (errorMessage.includes('reserved') || errorMessage.includes('password')) {
+                // Show password prompt modal
+                setPendingJoinAsGuest(asGuest);
+                setPasswordModalOpen(true);
+                setJoinError('');
+            } else {
+                setJoinError(errorMessage);
+            }
         }
     };
+
+    // Perform the actual join operation
+    const performJoin = async (asGuest, joinPassword = null) => {
+        const nickname = joinNickname.trim();
+        
+        // Get registered user ID if logged in and nickname matches
+        const currentUser = AuthService.getCurrentUser();
+        const registeredUserId = (currentUser && currentUser.nickname === nickname) 
+            ? currentUser.id 
+            : null;
+        
+        const user = await CompetitionService.joinCompetition(id, nickname, asGuest, joinPassword, registeredUserId);
+        
+        // The server returns the user with a persistent ID
+        setCurrentParticipantId(user.id);
+        localStorage.setItem(`competition_${id}_participant`, user.id);
+        
+        // Refresh competition data to include the new participant
+        const data = await CompetitionService.getCompetitionById(id);
+        const transformedData = {
+            ...data,
+            participants: data.users || [],
+            votes: data.votes || [],
+            matches: data.matches || []
+        };
+        setCompetition(transformedData);
+        
+        // Load the new user's votes
+        try {
+            const userVotes = await VoteService.getUserVotesForCompetition(user.id, id);
+            const existingVotes = {};
+            userVotes.forEach(vote => {
+                existingVotes[`${vote.stage_id}_${vote.target_id}`] = vote.score;
+            });
+            setVotes(existingVotes);
+        } catch {
+            // Silently ignore vote fetch errors
+            setVotes({});
+        }
+        
+        setShowJoinModal(false);
+        setJoinNickname(''); // Clear nickname for next time
+        setPasswordModalOpen(false);
+        setPendingJoinAsGuest(false);
+    };
+
+    const handlePasswordSubmit = async (password) => {
+        // performJoin will throw on error, which will be caught by PasswordPromptModal
+        await performJoin(pendingJoinAsGuest, password);
+    };
+
+    // Debounced function to check if nickname is reserved
+    const checkNicknameReservation = useMemo(() =>
+        debounce(async (name) => {
+            const trimmedName = name.trim();
+            if (trimmedName.length < 2) {
+                setNicknameCheck({ isReserved: false, isOwnNickname: false, isChecking: false });
+                return;
+            }
+
+            setNicknameCheck(prev => ({ ...prev, isChecking: true }));
+            
+            try {
+                const result = await AuthService.checkNickname(trimmedName);
+                const currentUser = AuthService.getCurrentUser();
+                const isOwnNickname = currentUser && currentUser.nickname === trimmedName;
+                
+                setNicknameCheck({
+                    isReserved: result.isRegistered,
+                    isOwnNickname,
+                    isChecking: false
+                });
+            } catch {
+                setNicknameCheck({ isReserved: false, isOwnNickname: false, isChecking: false });
+            }
+        }, 300),
+        []
+    );
 
     const handleNicknameChange = (name, value) => {
         setJoinNickname(value);
         setJoinError('');
+        // Check if nickname is reserved
+        checkNicknameReservation(value);
     };
 
 
@@ -231,8 +376,8 @@ const CompetitionPage = () => {
                 setCompetition(transformedData);
                 
                 // Also refresh current user's votes to ensure consistency
-                const storedId = sessionStorage.getItem(`competition_${id}_participant`)
-                    || sessionStorage.getItem(`competition_${id}_user`);
+                const storedId = localStorage.getItem(`competition_${id}_participant`)
+                    || localStorage.getItem(`competition_${id}_user`);
                 if (storedId) {
                     const userVotes = await VoteService.getUserVotesForCompetition(storedId, id);
                     const existingVotes = {};
@@ -652,9 +797,18 @@ const CompetitionPage = () => {
     };
 
     // Copy invite link to clipboard
-    const copyInviteLink = () => {
+    const copyInviteLink = async () => {
         const link = `${window.location.origin}/c/${id}`;
-        navigator.clipboard.writeText(link);
+        try {
+            await navigator.clipboard.writeText(link);
+            // Show success feedback (you can enhance this with a toast notification)
+            alert('Invite link copied to clipboard!');
+        } catch (err) {
+            console.error('Failed to copy link:', err);
+            // Fallback: show modal with the link
+            setFallbackLink(link);
+            setShowCopyFallbackModal(true);
+        }
     };
 
     if (loading) {
@@ -688,7 +842,12 @@ const CompetitionPage = () => {
                     <h1 className={styles.title}>{competition.name}</h1>
                     <div className={styles.meta}>
                         <span className={styles.participantCount}>
-                            {competition.participants.length} participant{competition.participants.length !== 1 ? 's' : ''}
+                            {(() => {
+                                const nonGuestCount = competition.participants.filter(
+                                    p => !p.isGuest && p.isParticipant !== false
+                                ).length;
+                                return `${nonGuestCount} participant${nonGuestCount !== 1 ? 's' : ''}`;
+                            })()}
                         </span>
                         {currentParticipant && (
                             <span className={styles.youBadge}>
@@ -769,9 +928,27 @@ const CompetitionPage = () => {
                             This competition is in lobby mode. The creator will start the competition soon.
                         </p>
                         <div className={styles.lobbyInfo}>
-                            <span className={styles.lobbyBadge}>
-                                {competition.participants.length} participant{competition.participants.length !== 1 ? 's' : ''} joined
-                            </span>
+                            {(() => {
+                                const nonGuestParticipants = competition.participants.filter(
+                                    p => !p.isGuest && p.isParticipant !== false
+                                );
+                                return (
+                                    <>
+                                        <span className={styles.lobbyBadge}>
+                                            {nonGuestParticipants.length} participant{nonGuestParticipants.length !== 1 ? 's' : ''} joined
+                                        </span>
+                                        {nonGuestParticipants.length > 0 && (
+                                            <div className={styles.participantBadges}>
+                                                {nonGuestParticipants.map(participant => (
+                                                    <span key={participant.id} className={styles.participantBadge}>
+                                                        {participant.nickname || 'Guest'}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </>
+                                );
+                            })()}
                         </div>
                         {isCreator() && (
                             <div className={styles.lobbyActions}>
@@ -1138,6 +1315,32 @@ const CompetitionPage = () => {
                 </p>
             </Modal>
 
+            {/* Copy Link Fallback Modal */}
+            <Modal
+                isOpen={showCopyFallbackModal}
+                title="Copy Invite Link"
+                onClose={() => setShowCopyFallbackModal(false)}
+                size="small"
+                actions={
+                    <Button 
+                        variant="primary" 
+                        onClick={() => setShowCopyFallbackModal(false)}
+                    >
+                        Close
+                    </Button>
+                }
+            >
+                <p style={{ marginBottom: '16px' }}>
+                    Unable to copy automatically. Please copy the link below:
+                </p>
+                <Input
+                    name="fallbackLink"
+                    value={fallbackLink}
+                    readOnly={true}
+                    onFocus={(name, value, target) => target.select()}
+                />
+            </Modal>
+
             {/* Join Modal */}
             <Modal
                 isOpen={showJoinModal}
@@ -1152,44 +1355,104 @@ const CompetitionPage = () => {
                 showCloseButton={!!currentParticipantId}
             >
                 <div className={styles.joinModal}>
-                    <p className={styles.joinDescription}>
-                        Enter a nickname to join as a participant, or join as a guest.
-                        Guests can also enter a name (shown as "Name (Guest)").
-                    </p>
-                    
-                    <Input
-                        name="joinNickname"
-                        label="Nickname (optional for guests)"
-                        placeholder="Enter your nickname"
-                        value={joinNickname}
-                        defaultValue={joinNickname}
-                        onChange={handleNicknameChange}
-                        className={styles.joinInput}
-                    />
-                    
-                    {joinError && (
-                        <p className={styles.joinError}>{joinError}</p>
+                    {isLoggedIn && loggedInUser ? (
+                        // Logged in view - show welcome message
+                        <>
+                            <p className={styles.joinDescription}>
+                                Welcome back, <strong>{loggedInUser.nickname}</strong>!
+                                <br />
+                                You can join as a participant using your reserved nickname, or join as a guest.
+                            </p>
+                            <div className={styles.joinActions}>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => handleJoin(true)}
+                                    className={styles.guestButton}
+                                >
+                                    Join as Guest
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    onClick={() => handleJoin(false)}
+                                    className={styles.joinButton}
+                                >
+                                    Join as {loggedInUser.nickname}
+                                </Button>
+                            </div>
+                        </>
+                    ) : (
+                        // Not logged in view - show nickname input
+                        <>
+                            <p className={styles.joinDescription}>
+                                Enter a nickname to join as a participant, or join as a guest.
+                                Guests can also enter a name (shown as "Name (Guest)").
+                            </p>
+                            
+                            <Input
+                                name="joinNickname"
+                                label="Nickname (optional for guests)"
+                                placeholder="Enter your nickname"
+                                value={joinNickname}
+                                defaultValue={joinNickname}
+                                onChange={handleNicknameChange}
+                                className={styles.joinInput}
+                                showError={nicknameCheck.isReserved && !nicknameCheck.isOwnNickname}
+                                errorMessage={nicknameCheck.isReserved && !nicknameCheck.isOwnNickname ? 'This nickname is reserved. Login or use a different nickname.' : ''}
+                            />
+                            
+                            {nicknameCheck.isChecking && (
+                                <p style={{ color: '#666', fontSize: '0.875rem', marginTop: '4px' }}>
+                                    Checking...
+                                </p>
+                            )}
+                            {nicknameCheck.isReserved && nicknameCheck.isOwnNickname && (
+                                <p style={{ color: '#2e7d32', fontSize: '0.875rem', marginTop: '4px' }}>
+                                    ✓ This is your reserved nickname
+                                </p>
+                            )}
+                            {nicknameCheck.isReserved && !nicknameCheck.isOwnNickname && (
+                                <p style={{ color: '#d32f2f', fontSize: '0.875rem', marginTop: '4px' }}>
+                                    ⚠ This nickname is reserved by another user
+                                </p>
+                            )}
+                            
+                            {joinError && (
+                                <p className={styles.joinError}>{joinError}</p>
+                            )}
+                            
+                            <div className={styles.joinActions}>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => handleJoin(true)}
+                                    className={styles.guestButton}
+                                    disabled={nicknameCheck.isReserved && !nicknameCheck.isOwnNickname}
+                                >
+                                    Join as Guest
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    onClick={() => handleJoin(false)}
+                                    disabled={!joinNickname.trim() || (nicknameCheck.isReserved && !nicknameCheck.isOwnNickname)}
+                                    className={styles.joinButton}
+                                >
+                                    Join as Participant
+                                </Button>
+                            </div>
+                        </>
                     )}
-                    
-                    <div className={styles.joinActions}>
-                        <Button
-                            variant="outline"
-                            onClick={() => handleJoin(true)}
-                            className={styles.guestButton}
-                        >
-                            Join as Guest
-                        </Button>
-                        <Button
-                            variant="primary"
-                            onClick={() => handleJoin(false)}
-                            disabled={!joinNickname.trim()}
-                            className={styles.joinButton}
-                        >
-                            Join as Participant
-                        </Button>
-                    </div>
                 </div>
             </Modal>
+
+            {/* Password Prompt Modal for Reserved Nicknames */}
+            <PasswordPromptModal
+                open={passwordModalOpen}
+                onClose={() => {
+                    setPasswordModalOpen(false);
+                    setPendingJoinAsGuest(false);
+                }}
+                onSubmit={handlePasswordSubmit}
+                nickname={joinNickname}
+            />
         </div>
     );
 };
