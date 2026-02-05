@@ -57,51 +57,83 @@ scoring-app2/
 ├── public/                     # Static assets
 ├── src/                        # Source code
 │   ├── components/             # React components
-│   │   ├── ui/                 # Reusable UI components
-│   │   │   ├── Button.jsx      # Button with variants and states
-│   │   │   ├── Card.jsx        # Content container component
-│   │   │   ├── Input.jsx       # Form input with validation
-│   │   │   └── Modal.jsx       # Modal dialog with animations
-│   │   └── layout/             # Layout components
-│   │       ├── Header.js       # Navigation header
-│   │       └── Footer.js       # Page footer
+│   │   ├── auth/               # Authentication components
+│   │   │   ├── AuthModal.jsx
+│   │   │   └── PasswordPromptModal.jsx
+│   │   ├── layout/             # Layout components
+│   │   │   ├── Header.jsx
+│   │   │   ├── Header.module.css
+│   │   │   ├── Footer.jsx
+│   │   │   └── Footer.module.css
+│   │   ├── stages/             # Stage-specific components
+│   │   │   ├── BracketViewer.jsx
+│   │   │   ├── MatchResultModal.jsx
+│   │   │   ├── MatchmakingStageConfig.jsx
+│   │   │   ├── RankingInput.jsx
+│   │   │   └── RankingStageConfig.jsx
+│   │   └── ui/                 # Reusable UI components
+│   │       ├── Button.jsx
+│   │       ├── Button.module.css
+│   │       ├── Card.jsx
+│   │       ├── Card.module.css
+│   │       ├── Input.jsx
+│   │       ├── Input.module.css
+│   │       ├── Modal.jsx
+│   │       ├── Modal.module.css
+│   │       └── WeightSlider.jsx
+│   ├── hooks/                  # Custom React hooks
+│   │   └── useStorageSync.js
+│   ├── pages/                  # Page components
+│   │   ├── CompetitionPage.jsx
+│   │   ├── CompetitionPage.module.css
+│   │   ├── HomePage.jsx
+│   │   ├── HomePage.module.css
+│   │   ├── ResultsPage.jsx
+│   │   └── ResultsPage.module.css
 │   ├── services/               # API service layer
-│   │   ├── competitionService.js  # Competition CRUD operations
-│   │   ├── voteService.js      # Voting operations
-│   │   └── index.js            # Service exports
+│   │   ├── apiClient.js        # HTTP client
+│   │   ├── authService.js      # Authentication
+│   │   ├── competitionService.js
+│   │   ├── index.js            # Service exports
+│   │   ├── matchmakingService.js
+│   │   ├── scoringService.js
+│   │   ├── storageService.js
+│   │   ├── voteQueueService.js # Vote queue for rapid voting
+│   │   └── voteService.js
 │   ├── types/                  # TypeScript/JSDoc type definitions
 │   │   ├── competition.js      # Competition types
-│   │   ├── stage.js            # Stage types
-│   │   ├── vote.js             # Vote types
-│   │   └── index.js            # Type exports
+│   │   ├── index.js            # Type exports
+│   │   ├── stage.js            # Stage types (normal, ranking, matchmaking)
+│   │   └── vote.js             # Vote types
 │   ├── utils/                  # Utility functions
-│   │   ├── helpers.js          # General utilities (debounce, format, etc.)
-│   │   └── validation.js       # Input validation functions
+│   │   ├── helpers.js          # General utilities
+│   │   └── validation.js       # Input validation
 │   ├── App.css                 # Global styles
 │   ├── App.jsx                 # Main application component
-│   ├── index.css               # Global CSS reset and utilities
-│   └── main.jsx                # React entry point
+│   ├── index.css               # Global CSS reset
+│   ├── main.jsx                # React entry point
+│   └── theme.js                # MUI theme configuration
 ├── tests/                      # Test files
-│   ├── components/             # Component tests
-│   │   ├── Button.test.jsx
-│   │   ├── Card.test.jsx
-│   │   ├── Input.test.jsx
-│   │   ├── Modal.test.jsx
-│   │   ├── Header.test.jsx
-│   │   └── Footer.test.jsx
-│   ├── utils/                  # Utility tests
-│   │   ├── helpers.test.js
-│   │   └── validation.test.js
-│   ├── services/               # Service tests
-│   │   ├── competitionService.test.js
-│   │   └── voteService.test.js
-│   └── setup.js                # Test configuration
-├── package.json
-├── vite.config.js              # Vite configuration
-├── vitest.config.js            # Vitest test configuration
-├── eslint.config.js            # ESLint configuration
+│   ├── components/
+│   ├── pages/
+│   ├── services/
+│   ├── types/
+│   ├── utils/
+│   └── setup.js
+├── server/                     # Backend API
+│   ├── db.js                   # Database configuration
+│   ├── index.js                # Server entry point
+│   └── routes/                 # API routes
+│       ├── auth.js
+│       ├── competitions.js
+│       ├── matchmaking.js
+│       ├── scores.js
+│       └── votes.js
+├── CODEBASE_ANALYSIS_REPORT.md # Codebase analysis & refactoring guide
 ├── TODO.md                     # Project progress tracking
 ├── AGENTS.md                   # Development guidelines
+├── DESIGN.md                   # Architecture design document
+├── DESIGN_STAGE_TYPES.md       # Stage types design document
 └── README.md                   # Project documentation
 ```
 
@@ -110,9 +142,20 @@ scoring-app2/
 ### Core Functionality
 - **Competitive Voting System**: Users can vote on participants across multiple stages
 - **Stage-based Scoring**: Configurable stages with weighted averages
+- **Multiple Stage Types**:
+  - **Normal**: Standard 0-100 voting between participants
+  - **Ranking**: Placement-based scoring (1st, 2nd, 3rd)
+  - **Matchmaking**: 1v1 tournament brackets (single elimination, round robin)
 - **Real-time Score Calculations**: Automatic score computation as votes are submitted
-- **User Join System**: Simple nickname-based participation
+- **User Join System**: Simple nickname-based participation with optional authentication
 - **Rate Limiting**: Prevents vote spam and abuse
+- **Vote Queue**: Ensures no votes are lost during rapid voting
+
+### Competition Lifecycle
+- **Lobby Mode**: Competitions start in lobby mode allowing participants to join
+- **Active Mode**: Creator can start the competition to enable voting
+- **Archived Mode**: Competitions can be archived when complete (read-only)
+- **Guest Support**: Guests can join with reduced voting weight
 
 ### UI Components
 - **Button**: Multiple variants (primary, secondary, outline, danger), loading states, icon support
@@ -121,6 +164,7 @@ scoring-app2/
 - **Modal**: Accessible dialogs with backdrop click, ESC key handling, and animations
 - **Header**: Responsive navigation with mobile menu
 - **Footer**: Copyright, links, and social media sections
+- **BracketViewer**: Tournament bracket visualization with interactive match recording
 
 ### Technical Features
 - **CSS Modules**: Scoped component styling
@@ -135,12 +179,14 @@ scoring-app2/
 - `getCompetitions(options)` - Fetch all competitions with pagination/filtering
 - `getCompetitionById(id)` - Get specific competition details
 - `createCompetition(data)` - Create new competition
-- `joinCompetition(competitionId, nickname)` - Join existing competition
+- `joinCompetition(competitionId, nickname, isGuest, password, registeredUserId)` - Join existing competition
 - `leaveCompetition(competitionId)` - Leave a competition
 - `updateCompetition(competitionId, data)` - Update competition settings
 - `deleteCompetition(competitionId)` - Delete competition (creator only)
 - `calculateFinalScores(competitionId)` - Calculate weighted final scores
 - `getParticipationStatus(competitionId)` - Check user's participation status
+- `startCompetition(competitionId, userId)` - Start competition from lobby mode
+- `archiveCompetition(competitionId, userId)` - Archive competition (read-only)
 
 ### VoteService
 - `submitVote(voteData)` - Submit a new vote with rate limiting
@@ -151,6 +197,29 @@ scoring-app2/
 - `calculateAllScores(competitionId, stageWeights)` - Calculate all participants' scores
 - `getVotingStatistics(competitionId)` - Get voting analytics
 - `hasUserVoted(userId, targetUserId, competitionId, stageId)` - Check voting status
+
+### AuthService
+- `register(nickname, password, email)` - Register a new user
+- `login(nickname, password)` - Login with credentials
+- `logout()` - Logout current user
+- `getCurrentUser()` - Get current logged-in user
+- `checkNickname(nickname)` - Check if nickname is registered
+- `onAuthStateChange(callback)` - Subscribe to auth state changes
+
+### MatchmakingService
+- `generateBracket(competitionId, stageId, format)` - Generate tournament bracket
+- `getBracket(competitionId, stageId)` - Get bracket data
+- `recordMatchResult(competitionId, matchId, result)` - Record match outcome
+- `calculatePlacement(matches, participantId, format)` - Calculate tournament placement
+- `getTournamentProgress(matches)` - Get tournament completion stats
+- `isTournamentComplete(matches, format)` - Check if tournament is finished
+
+### VoteQueueService
+- `add(request)` - Add vote to processing queue
+- `isPending(stageId, targetId)` - Check if vote is pending
+- `subscribe(callback)` - Subscribe to queue status changes
+- `retryAll()` - Retry all failed votes
+- `clear()` - Clear the queue
 
 ## Utility Functions
 

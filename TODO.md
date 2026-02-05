@@ -1,171 +1,293 @@
-# Bug Fixes & Feature Implementation - COMPLETED
+# TODO - Codebase Refactoring & Improvements
 
-## Summary
-
-All 4 issues have been addressed with the following implementations:
-
----
-
-## ✅ Issue 1: Lobby Mode for Competitions
-
-**Problem:** When ranking mode is voted on by the owner, no new participants appear.
-
-**Solution:** Implemented a 3-state competition status system (lobby/active/archived).
-
-### Changes Made:
-
-1. **Database** (`server/db.js`):
-   - Added `status` column to competitions table ('lobby' | 'active' | 'archived')
-   - Default status for new competitions: 'lobby'
-   - Migration for existing competitions (set to 'active')
-
-2. **Backend API** (`server/routes/competitions.js`):
-   - Added `POST /api/competitions/:id/start` - Creator can start competition
-   - Added `POST /api/competitions/:id/archive` - Creator can archive competition
-   - Updated join endpoint to only allow new participants in lobby mode (guests always allowed)
-   - Competition response now includes status field
-
-3. **Frontend Services** (`src/services/competitionService.js`):
-   - Added `startCompetition(competitionId, userId)` method
-   - Added `archiveCompetition(competitionId, userId)` method
-
-4. **Frontend Components** (`src/pages/CompetitionPage.jsx`):
-   - Added lobby mode UI with game icon and participant count
-   - "Start Competition" button visible only to creator
-   - When started, voting views appear and new participants cannot join (guests can)
-   - Added `isLobbyMode()` and `isArchived()` helpers
-
-5. **Frontend Results Page** (`src/pages/ResultsPage.jsx`):
-   - Added "Archive Competition" button for creator (visible when not archived)
-   - When archived, voting tab is hidden
-   - Archived status indicator shown
+> Last updated: 2026-02-05  
+> Based on: [CODEBASE_ANALYSIS_REPORT.md](./CODEBASE_ANALYSIS_REPORT.md)
 
 ---
 
-## ✅ Issue 2: Matchmaking Bracket Protection
+## 🔴 High Priority
 
-**Problem:** Owner can click on TBD in sections that do not have determined participants yet.
+### 1. Extract Weight Helper Functions
+**Issue:** `getWeightType()`, `formatWeight()`, `getWeightColor()` are duplicated in:
+- `src/types/stage.js` (lines 107-131)
+- `src/services/scoringService.js` (lines 16-41)
 
-**Solution:** Added click protection to matchmaking brackets.
+**Action:** 
+- [ ] Keep implementations in `src/types/stage.js`
+- [ ] Remove duplicates from `src/services/scoringService.js`
+- [ ] Update imports in `scoringService.js`
 
-### Changes Made:
-
-1. **BracketViewer Component** (`src/components/stages/BracketViewer.jsx`):
-   - Added `hasBothParticipants()` helper to check if match has determined participants
-   - Added `isRoundLocked()` helper to check if previous round is complete
-   - Match cards now check if they are clickable based on:
-     - User has edit permissions (`canEdit`)
-     - Match is editable (`isPending` or `isInProgress`)
-     - Not a bye match
-     - Has both participants determined (not TBD)
-     - Previous round is complete (not locked)
-   - Updated tooltips to show why a match is locked ("Locked - previous round not complete", "Waiting for participants")
-   - `isLocked` prop passed to MatchCard from SingleEliminationBracket
+**Estimated time:** 30 minutes
 
 ---
 
-## ✅ Issue 3: Rapid Voting - Lost Votes
+### 2. Move Bracket Generation Logic
+**Issue:** `src/types/stage.js` (lines 479-693) contains bracket generation algorithms that belong in services.
 
-**Problem:** When user rapidly votes on many fields, some requests aren't being sent and votes aren't saved.
+**Action:**
+- [ ] Move `generateSingleEliminationBracket()` to `src/services/matchmakingService.js`
+- [ ] Move `generateRoundRobinBracket()` to `src/services/matchmakingService.js`
+- [ ] Move `generateBracket()` to `src/services/matchmakingService.js`
+- [ ] Update imports in files that use these functions
+- [ ] Keep only type definitions and simple helpers in `stage.js`
 
-**Solution:** Implemented a request queue that processes votes sequentially.
-
-### Changes Made:
-
-1. **New VoteQueueService** (`src/services/voteQueueService.js`):
-   - Queue-based vote submission (FIFO)
-   - Sequential processing (one request at a time)
-   - Automatic retry on failure with exponential backoff (1s, 2s, 4s)
-   - Persistence to localStorage for offline scenarios
-   - Per-field status tracking via subscription pattern
-   - Max 3 retries per vote, then moved to end of queue
-   - Duplicate vote detection (replaces pending vote for same field)
-
-2. **CompetitionPage Updates** (`src/pages/CompetitionPage.jsx`):
-   - Integrated voteQueue for all vote submissions
-   - Replaced debounced API calls with immediate queue adds
-   - Added `isVotePending(stageId, targetId)` helper
-   - Added per-field pending indicator (⏳) while saving
-   - Visual feedback: inputs turn blue while pending
-
-3. **CSS Updates** (`src/pages/CompetitionPage.module.css`):
-   - Added `.inputWrapper` for positioning pending indicator
-   - Added `.scoreInputPending` for styling pending inputs
-   - Added `.pendingIndicator` with pulse animation
+**Estimated time:** 1 hour
 
 ---
 
-## ✅ Issue 4: Voting Progress Calculation
+### 3. Create Nickname Check Hook
+**Issue:** Nickname reservation checking logic is duplicated between:
+- `src/pages/CompetitionPage.jsx` (lines 204-230, 326-351)
+- `src/pages/HomePage.jsx` (lines 211-237, 297-322)
 
-**Problem:** Progress shows more available votes than the user has access to.
+**Action:**
+- [ ] Create `src/hooks/useNicknameCheck.js`
+- [ ] Extract `forceNicknameCheck()` function
+- [ ] Extract `checkNicknameReservation()` debounced function
+- [ ] Extract nickname check state management
+- [ ] Replace duplicate code in both pages with the hook
 
-**Solution:** Fixed `getVotingProgress()` to only count votable stages.
-
-### Changes Made:
-
-1. **ScoringService** (`src/services/scoringService.js`):
-   - Updated `getVotingProgress()` signature to accept `isCreator` parameter
-   - Filter stages to only include votable ones (creator can vote on all, others only on stages with `allowParticipantScoring !== false`)
-   - Only count votes for votable stages in the progress calculation
-
-2. **CompetitionPage** (`src/pages/CompetitionPage.jsx`):
-   - Updated call to `getVotingProgress()` to pass `isCreator` flag
+**Estimated time:** 1 hour
 
 ---
 
-## Files Modified
+### 4. Create Competition Data Transform Utility
+**Issue:** Competition data transformation pattern is repeated in:
+- `src/pages/CompetitionPage.jsx` (multiple places)
+- `src/pages/ResultsPage.jsx` (lines 39-45)
 
-### Database
-- `server/db.js` - Added status column and migrations
+**Pattern:**
+```javascript
+const transformedData = {
+  ...data,
+  participants: data.users || [],
+  votes: data.votes || [],
+  matches: data.matches || [],
+  status: data.status || 'active'
+};
+```
 
-### Backend API
-- `server/routes/competitions.js` - Added start/archive endpoints, status checks
+**Action:**
+- [ ] Create `src/utils/competitionTransform.js`
+- [ ] Add `transformCompetitionData(data)` function
+- [ ] Replace all occurrences with utility call
 
-### Services
-- `src/services/competitionService.js` - Added start/archive methods
-- `src/services/scoringService.js` - Fixed getVotingProgress
-- **NEW:** `src/services/voteQueueService.js` - Request queue implementation
-
-### Components
-- `src/pages/CompetitionPage.jsx` - Lobby mode, vote queue integration
-- `src/pages/ResultsPage.jsx` - Archive button, read-only mode
-- `src/components/stages/BracketViewer.jsx` - Click protection
-
-### Types
-- `src/types/competition.js` - Added CompetitionStatus type
-
-### Styles
-- `src/pages/CompetitionPage.module.css` - Lobby styles, pending indicator styles
-- `src/pages/ResultsPage.module.css` - Archive button styles
+**Estimated time:** 30 minutes
 
 ---
 
-## Testing
+## 🟡 Medium Priority
 
-All 272 tests pass ✅
+### 5. Split CompetitionPage Component
+**Issue:** `src/pages/CompetitionPage.jsx` is 1,460 lines and handles too many responsibilities.
 
-### Manual Testing Checklist:
-- [ ] Create competition → starts in lobby mode
-- [ ] Lobby mode shows no voting UI
-- [ ] Non-creators cannot see Start button
-- [ ] Creator can start competition
-- [ ] After start, voting UI appears
-- [ ] New participants cannot join after start (guests can)
-- [ ] Rapid voting (10+ fields quickly) - all votes saved
-- [ ] Voting progress shows correct count for restricted stages
-- [ ] Matchmaking TBD slots not clickable
-- [ ] Matchmaking future rounds locked until previous complete
-- [ ] Creator can archive from results page
-- [ ] Archived competition hides voting tab
+**Proposed structure:**
+```
+src/pages/CompetitionPage/
+├── index.jsx                    # Main page component (~200 lines)
+├── components/
+│   ├── JoinModal.jsx            # Join competition modal
+│   ├── VotingGrid.jsx           # Normal voting grid
+│   ├── RankingSection.jsx       # Ranking stages UI
+│   ├── MatchmakingSection.jsx   # Matchmaking stages UI
+│   ├── LobbyCard.jsx            # Lobby mode display
+│   └── ArchivedCard.jsx         # Archived mode display
+└── hooks/
+    ├── useCompetition.js        # Competition data loading
+    ├── useVotes.js              # Vote state and submission
+    └── useMatchmaking.js        # Matchmaking bracket management
+```
+
+**Action:**
+- [ ] Extract `JoinModal` component
+- [ ] Extract `LobbyCard` component
+- [ ] Extract `ArchivedCard` component
+- [ ] Extract `VotingGrid` component
+- [ ] Extract `RankingSection` component
+- [ ] Extract `MatchmakingSection` component
+- [ ] Create custom hooks for state management
+- [ ] Update imports and tests
+
+**Estimated time:** 3-4 hours
 
 ---
 
-## Architecture Decisions
+### 6. Split HomePage Component
+**Issue:** `src/pages/HomePage.jsx` is 1,093 lines and handles both competition browsing and creation.
 
-1. **3-State Status vs Flags:** Used 'lobby' | 'active' | 'archived' states instead of separate boolean flags for clarity and to prevent invalid state combinations.
+**Proposed structure:**
+```
+src/pages/HomePage/
+├── index.jsx                    # Main page with tabs
+├── components/
+│   ├── CompetitionList.jsx      # Browse existing competitions
+│   ├── CreateCompetitionForm.jsx # Competition creation form
+│   └── StageConfigurator.jsx    # Stage configuration UI
+```
 
-2. **Request Queue vs Optimistic UI:** Chose a queue that processes sequentially rather than optimistic UI with background sync. This ensures votes are processed in order and none are lost.
+**Action:**
+- [ ] Extract `CompetitionList` component
+- [ ] Extract `CreateCompetitionForm` component
+- [ ] Extract `StageConfigurator` component
+- [ ] Update imports and tests
 
-3. **Per-Field vs Global Indicator:** Used per-field pending indicators (⏳) to give users clear feedback on which specific votes are being saved.
+**Estimated time:** 2-3 hours
 
-4. **Guest Flexibility:** Guests can join in any state (lobby, active, archived) since they don't participate in scoring, only observe/vote with reduced weight.
+---
+
+### 7. Standardize Service Export Patterns
+**Issue:** Inconsistent export patterns across services:
+- Class-based: `VoteService`, `CompetitionService`, `AuthService`
+- Named exports: `matchmakingService`, `scoringService`
+- Mixed: `storageService`
+
+**Action:**
+- [ ] Decide on standard pattern (named exports recommended)
+- [ ] Refactor `VoteService` to use named exports
+- [ ] Refactor `CompetitionService` to use named exports
+- [ ] Refactor `AuthService` to use named exports
+- [ ] Refactor `storageService` to use named exports
+- [ ] Update all imports across codebase
+- [ ] Update tests
+
+**Estimated time:** 2 hours
+
+---
+
+### 8. Create Storage Keys Constant
+**Issue:** Inconsistent localStorage key naming across codebase:
+- `competition_${id}_participant`
+- `competition_${id}_user` (legacy)
+- `user_nickname`
+- `voteQueue`
+- `registered_user`
+
+**Action:**
+- [ ] Create `src/constants/storageKeys.js`
+- [ ] Define all storage keys as constants
+- [ ] Replace all hardcoded keys with constants
+- [ ] Add helper functions for dynamic keys
+
+**Example:**
+```javascript
+export const STORAGE_KEYS = {
+  PARTICIPANT: (id) => `competition_${id}_participant`,
+  USER_NICKNAME: 'user_nickname',
+  VOTE_QUEUE: 'voteQueue',
+  AUTH: 'registered_user',
+};
+```
+
+**Estimated time:** 1 hour
+
+---
+
+### 9. Extract Participant Name Helper
+**Issue:** `getParticipantName()` function is duplicated in:
+- `src/pages/CompetitionPage.jsx` (lines 719-726)
+- `src/pages/ResultsPage.jsx` (lines 144-150)
+
+**Action:**
+- [ ] Create `src/utils/participantHelpers.js`
+- [ ] Add `getParticipantName(participant)` function
+- [ ] Update imports in both pages
+
+**Estimated time:** 20 minutes
+
+---
+
+### 10. Extract Collapsible Description Component
+**Issue:** Collapsible description pattern is duplicated in:
+- `src/pages/CompetitionPage.jsx`
+- `src/pages/ResultsPage.jsx`
+
+**Action:**
+- [ ] Create `src/components/common/CollapsibleDescription.jsx`
+- [ ] Replace duplicate code in both pages
+
+**Estimated time:** 30 minutes
+
+---
+
+## 🟢 Low Priority
+
+### 11. Update DESIGN.md Documentation
+**Issue:** `DESIGN.md` is outdated - missing:
+- Stage types (ranking, matchmaking)
+- Lobby/active/archived competition states
+- Authentication/registration features
+- Vote queue system
+
+**Action:**
+- [ ] Add stage types documentation
+- [ ] Add competition lifecycle documentation
+- [ ] Add authentication flow documentation
+- [ ] Add vote queue system documentation
+
+**Estimated time:** 1-2 hours
+
+---
+
+### 12. Standardize Error Handling
+**Issue:** Inconsistent error handling patterns:
+- Silent catch blocks
+- Console-only logging
+- User-facing errors only
+- Mixed approaches
+
+**Action:**
+- [ ] Create `src/utils/errorHandler.js`
+- [ ] Define error severity levels
+- [ ] Create standard error messages
+- [ ] Add user notification helper
+- [ ] Replace inconsistent error handling across codebase
+
+**Estimated time:** 2 hours
+
+---
+
+### 13. Standardize Import Order
+**Issue:** Files don't consistently follow import order (React → Third-party → Local).
+
+**Action:**
+- [ ] Configure ESLint `import/order` rule
+- [ ] Run auto-fix across codebase
+- [ ] Update AGENTS.md with enforced rules
+
+**Estimated time:** 30 minutes
+
+---
+
+### 14. Consolidate CSS Approach
+**Issue:** Mix of CSS Modules, MUI sx prop, and inline styles.
+
+**Action:**
+- [ ] Decide on standard approach
+- [ ] Document in AGENTS.md
+- [ ] Gradually refactor inconsistent styling
+
+**Estimated time:** Ongoing
+
+---
+
+## 📊 Progress Tracker
+
+| Category | Total | Completed |
+|----------|-------|-----------|
+| High Priority | 4 | 0 |
+| Medium Priority | 6 | 0 |
+| Low Priority | 4 | 0 |
+| **Total** | **14** | **0** |
+
+---
+
+## 🎯 Quick Wins (Start Here)
+
+If you want to make immediate progress with minimal risk:
+
+1. **#4 - Competition Transform Utility** (30 min, very safe)
+2. **#9 - Participant Name Helper** (20 min, very safe)
+3. **#1 - Extract Weight Helpers** (30 min, safe)
+4. **#10 - Collapsible Description** (30 min, safe)
+
+These changes are purely extractive and don't modify logic, making them very safe to implement.
