@@ -14,6 +14,7 @@ import Grid from '@mui/material/Grid';
 import PeopleIcon from '@mui/icons-material/People';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -426,25 +427,49 @@ const HomePage = () => {
                                             </Alert>
                                         )}
                                         <Box sx={{ display: 'flex', gap: 1 }}>
-                                            <Button
-                                                variant="primary"
-                                                onClick={() => handleJoinCompetition(competition.id, false)}
-                                                loading={joiningId === competition.id}
-                                                disabled={!nickname.trim() || joiningId === `guest-${competition.id}`}
-                                                fullWidth
-                                                endIcon={<ArrowForwardIcon />}
-                                            >
-                                                Join
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                onClick={() => handleJoinCompetition(competition.id, true)}
-                                                loading={joiningId === `guest-${competition.id}`}
-                                                disabled={!nickname.trim() || joiningId === competition.id}
-                                                fullWidth
-                                            >
-                                                Join as Guest
-                                            </Button>
+                                            {(competition.status || 'lobby') === 'archived' ? (
+                                                <Button
+                                                    variant="primary"
+                                                    onClick={() => navigate(`/c/${competition.id}/results`)}
+                                                    fullWidth
+                                                    endIcon={<VisibilityIcon />}
+                                                >
+                                                    View Results
+                                                </Button>
+                                            ) : (competition.status || 'lobby') === 'active' ? (
+                                                <Button
+                                                    variant="primary"
+                                                    onClick={() => handleJoinCompetition(competition.id, true)}
+                                                    loading={joiningId === `guest-${competition.id}`}
+                                                    disabled={!nickname.trim() || joiningId === competition.id}
+                                                    fullWidth
+                                                    endIcon={<ArrowForwardIcon />}
+                                                >
+                                                    Join as Guest
+                                                </Button>
+                                            ) : (
+                                                <>
+                                                    <Button
+                                                        variant="primary"
+                                                        onClick={() => handleJoinCompetition(competition.id, false)}
+                                                        loading={joiningId === competition.id}
+                                                        disabled={!nickname.trim() || joiningId === `guest-${competition.id}`}
+                                                        fullWidth
+                                                        endIcon={<ArrowForwardIcon />}
+                                                    >
+                                                        Join
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        onClick={() => handleJoinCompetition(competition.id, true)}
+                                                        loading={joiningId === `guest-${competition.id}`}
+                                                        disabled={!nickname.trim() || joiningId === competition.id}
+                                                        fullWidth
+                                                    >
+                                                        Join as Guest
+                                                    </Button>
+                                                </>
+                                            )}
                                         </Box>
                                     </Box>
                                 </Paper>
