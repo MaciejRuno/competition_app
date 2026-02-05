@@ -39,6 +39,7 @@ export type CompetitionStatus = 'lobby' | 'active' | 'archived';
 export interface Competition {
   id: string;          // Unique identifier (URL-safe)
   name: string;
+  description?: string; // Optional description of the competition
   createdBy: string;   // Creator's participant ID
   createdAt: Date;
   status: CompetitionStatus;  // 'lobby' | 'active' | 'archived'

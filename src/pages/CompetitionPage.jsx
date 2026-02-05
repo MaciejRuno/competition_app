@@ -54,6 +54,7 @@ const CompetitionPage = () => {
 
     // Collapsible sections state
     const [collapsedSections, setCollapsedSections] = useState({}); // { [sectionId]: boolean }
+    const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
     // Load competition data
     useEffect(() => {
@@ -545,6 +546,11 @@ const CompetitionPage = () => {
         }));
     };
 
+    // Toggle description expand/collapse
+    const toggleDescription = () => {
+        setIsDescriptionExpanded(prev => !prev);
+    };
+
     // Load existing matches when competition loads
     useEffect(() => {
         if (competition?.matches) {
@@ -685,6 +691,27 @@ const CompetitionPage = () => {
                     </Link>
                 </div>
             </header>
+
+            {/* Collapsible Description */}
+            {competition.description && (
+                <div className={styles.descriptionSection}>
+                    <button 
+                        className={styles.descriptionToggle}
+                        onClick={toggleDescription}
+                        aria-expanded={isDescriptionExpanded}
+                    >
+                        <span className={styles.descriptionLabel}>Description</span>
+                        <span className={styles.descriptionIcon}>
+                            {isDescriptionExpanded ? '▼' : '▶'}
+                        </span>
+                    </button>
+                    {isDescriptionExpanded && (
+                        <div className={styles.descriptionContent}>
+                            {competition.description}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Progress Bar */}
             <div className={styles.progressSection}>

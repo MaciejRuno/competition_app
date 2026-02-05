@@ -24,6 +24,7 @@ const ResultsPage = () => {
     const [expandedParticipant, setExpandedParticipant] = useState(null);
     const [lastUpdated, setLastUpdated] = useState(new Date());
     const [currentParticipantId, setCurrentParticipantId] = useState(null);
+    const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
     // Load competition and scores
     const loadData = useCallback(async () => {
@@ -194,6 +195,11 @@ const ResultsPage = () => {
         );
     };
 
+    // Toggle description expand/collapse
+    const toggleDescription = () => {
+        setIsDescriptionExpanded(prev => !prev);
+    };
+
     // Get rank style (for top 3)
     const getRankStyle = (rank) => {
         switch (rank) {
@@ -277,6 +283,27 @@ const ResultsPage = () => {
                     )}
                 </div>
             </header>
+
+            {/* Collapsible Description */}
+            {competition.description && (
+                <div className={styles.descriptionSection}>
+                    <button 
+                        className={styles.descriptionToggle}
+                        onClick={toggleDescription}
+                        aria-expanded={isDescriptionExpanded}
+                    >
+                        <span className={styles.descriptionLabel}>Description</span>
+                        <span className={styles.descriptionIcon}>
+                            {isDescriptionExpanded ? '▼' : '▶'}
+                        </span>
+                    </button>
+                    {isDescriptionExpanded && (
+                        <div className={styles.descriptionContent}>
+                            {competition.description}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Leaderboard */}
             <Card className={styles.leaderboardCard}>

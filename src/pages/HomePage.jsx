@@ -44,6 +44,7 @@ const HomePage = () => {
     // Create competition state
     const [nickname, setNickname] = useState('');
     const [competitionName, setCompetitionName] = useState('');
+    const [description, setDescription] = useState('');
     const [guestWeight, setGuestWeight] = useState(0.5);
     const [stages, setStages] = useState([
         { 
@@ -172,6 +173,13 @@ const HomePage = () => {
         setCompetitionName(value);
         if (errors.competitionName) {
             setErrors(prev => ({ ...prev, competitionName: '' }));
+        }
+    };
+
+    const handleDescriptionChange = (name, value) => {
+        setDescription(value);
+        if (errors.description) {
+            setErrors(prev => ({ ...prev, description: '' }));
         }
     };
 
@@ -323,7 +331,7 @@ const HomePage = () => {
             
             const competition = await CompetitionService.createCompetition({
                 name: competitionName.trim(),
-                description: '',
+                description: description.trim(),
                 createdBy: nickname.trim(),
                 guestWeight: guestWeight,
                 stages: stageConfigs
@@ -525,6 +533,21 @@ const HomePage = () => {
                                 required
                                 showError={!!errors.competitionName}
                                 errorMessage={errors.competitionName}
+                            />
+                        </Box>
+
+                        {/* Competition Description */}
+                        <Box>
+                            <Input
+                                name="description"
+                                label="Description (Optional)"
+                                placeholder="Enter a description for the competition"
+                                value={description}
+                                onChange={handleDescriptionChange}
+                                multiline
+                                rows={3}
+                                showError={!!errors.description}
+                                errorMessage={errors.description}
                             />
                         </Box>
 

@@ -100,6 +100,54 @@
     white-space: nowrap;
 }
 
+/* Description Section */
+.descriptionSection {
+    margin-bottom: 24px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.descriptionToggle {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #edf2f7;
+    border: none;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #4a5568;
+    transition: background-color 0.2s;
+}
+
+.descriptionToggle:hover {
+    background: #e2e8f0;
+}
+
+.descriptionLabel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.descriptionIcon {
+    font-size: 0.75rem;
+    color: #718096;
+}
+
+.descriptionContent {
+    padding: 16px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #4a5568;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
 /* Leaderboard Card */
 .leaderboardCard {
     background: white;
