@@ -16,6 +16,7 @@ import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 
+
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
@@ -81,6 +82,8 @@ const HomePage = () => {
     const [isLoadingCompetitions, setIsLoadingCompetitions] = useState(true);
     const [joiningId, setJoiningId] = useState(null);
     const [joinErrors, setJoinErrors] = useState({});
+
+
 
     // Fetch competitions on mount and load nickname from session
     useEffect(() => {
@@ -800,6 +803,7 @@ const HomePage = () => {
                     </Stack>
                 </Box>
             </Card>
+
         </Box>
     );
 };

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -28,6 +28,7 @@ import styles from './CompetitionPage.module.css';
  */
 const CompetitionPage = () => {
     const { id } = useParams();
+    const navigate = useNavigate();
     
     const [competition, setCompetition] = useState(null);
     const [currentParticipantId, setCurrentParticipantId] = useState(null);
@@ -38,6 +39,10 @@ const CompetitionPage = () => {
     const [showJoinModal, setShowJoinModal] = useState(false);
     const [joinNickname, setJoinNickname] = useState('');
     const [joinError, setJoinError] = useState('');
+
+    // Delete modal state
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     
     // Votes state
     const [votes, setVotes] = useState({}); // { [stageId_participantId]: score }
@@ -613,6 +618,22 @@ const CompetitionPage = () => {
         }
     };
 
+    // Handle delete competition (creator only)
+    const handleDeleteCompetition = async () => {
+        if (!isCreator()) return;
+        
+        setIsDeleting(true);
+        try {
+            await CompetitionService.deleteCompetition(id);
+            navigate('/');
+        } catch (error) {
+            console.error('Failed to delete competition:', error);
+            alert('Failed to delete competition. Please try again.');
+            setIsDeleting(false);
+            setShowDeleteModal(false);
+        }
+    };
+
     // Check if current user is the creator (wrapper for use in JSX)
     const isCreator = () => isCreatorCheck();
 
@@ -689,6 +710,15 @@ const CompetitionPage = () => {
                             View Results
                         </Button>
                     </Link>
+                    {isCreator() && (
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setShowDeleteModal(true)}
+                            className={styles.deleteButton}
+                        >
+                            🗑️ Delete
+                        </Button>
+                    )}
                 </div>
             </header>
 
@@ -1076,6 +1106,37 @@ const CompetitionPage = () => {
                 onSave={handleSaveMatchResult}
                 bestOf={selectedMatch?.stage?.matchmakingConfig?.bestOf || 1}
             />
+
+            {/* Delete Confirmation Modal */}
+            <Modal
+                isOpen={showDeleteModal}
+                title="Delete Competition?"
+                onClose={() => setShowDeleteModal(false)}
+                actions={
+                    <>
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setShowDeleteModal(false)}
+                            disabled={isDeleting}
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            variant="primary"
+                            onClick={handleDeleteCompetition}
+                            disabled={isDeleting}
+                            style={{ backgroundColor: '#d32f2f', marginLeft: '8px' }}
+                        >
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                        </Button>
+                    </>
+                }
+            >
+                <p>Are you sure you want to delete <strong>{competition?.name}</strong>?</p>
+                <p style={{ color: '#666', marginTop: '8px' }}>
+                    This action cannot be undone. All participants, votes, and results will be permanently removed.
+                </p>
+            </Modal>
 
             {/* Join Modal */}
             <Modal
