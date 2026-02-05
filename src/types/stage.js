@@ -506,7 +506,12 @@ export function generateSingleEliminationBracket(participantIds, stageId) {
         const participantA = bracket[i];
         const participantB = bracket[i + 1];
         
-        // Check if this is a bye match
+        // Skip matches where both participants are null (double-bye)
+        if (participantA === null && participantB === null) {
+            continue;
+        }
+        
+        // Check if this is a bye match (one participant is null)
         const isBye = participantA === null || participantB === null;
         const winner = isBye ? (participantA || participantB) : null;
         
@@ -514,7 +519,7 @@ export function generateSingleEliminationBracket(participantIds, stageId) {
             id: `match_${stageId}_${matchId++}`,
             stageId,
             round: 1,
-            matchNumber: Math.floor(i / 2) + 1,
+            matchNumber: firstRoundMatches.length + 1,
             participantA,
             participantB,
             scoreA: 0,
@@ -534,7 +539,7 @@ export function generateSingleEliminationBracket(participantIds, stageId) {
     
     for (let round = 2; round <= numRounds; round++) {
         const currentRoundMatches = [];
-        const matchesInRound = previousRoundMatches.length / 2;
+        const matchesInRound = Math.ceil(previousRoundMatches.length / 2);
         
         for (let i = 0; i < matchesInRound; i++) {
             const match = {
@@ -553,8 +558,35 @@ export function generateSingleEliminationBracket(participantIds, stageId) {
             };
             
             // Link previous matches to this match
-            previousRoundMatches[i * 2].nextMatchId = match.id;
-            previousRoundMatches[i * 2 + 1].nextMatchId = match.id;
+            const leftSource = previousRoundMatches[i * 2];
+            const rightSource = previousRoundMatches[i * 2 + 1];
+            
+            if (leftSource) {
+                leftSource.nextMatchId = match.id;
+                // If left source is a bye, auto-fill the slot
+                if (leftSource.isBye && leftSource.winner) {
+                    match.participantA = leftSource.winner;
+                }
+            }
+            if (rightSource) {
+                rightSource.nextMatchId = match.id;
+                // If right source is a bye, auto-fill the slot
+                if (rightSource.isBye && rightSource.winner) {
+                    match.participantB = rightSource.winner;
+                }
+            }
+            
+            // Handle orphaned slot: if there's no right source, this match becomes
+            // a "pass-through" bye. The winner from the left source auto-advances.
+            if (leftSource && !rightSource) {
+                match.isBye = true;
+                // If left source is already completed (e.g., it's a first-round bye),
+                // set winner now. Otherwise, winner will be set when source completes.
+                if (leftSource.isBye && leftSource.winner) {
+                    match.winner = leftSource.winner;
+                    match.status = 'completed';
+                }
+            }
             
             currentRoundMatches.push(match);
             matches.push(match);
@@ -563,14 +595,15 @@ export function generateSingleEliminationBracket(participantIds, stageId) {
         previousRoundMatches = currentRoundMatches;
     }
     
-    // Advance bye winners automatically
-    for (const match of firstRoundMatches) {
+    // Advance bye winners to next rounds
+    for (const match of matches) {
         if (match.isBye && match.winner && match.nextMatchId) {
             const nextMatch = matches.find(m => m.id === match.nextMatchId);
             if (nextMatch) {
-                // Assign the bye winner to the appropriate slot in the next match
-                const matchIndex = firstRoundMatches.indexOf(match);
-                if (matchIndex % 2 === 0) {
+                const sourceMatchNumber = match.matchNumber;
+                const isParticipantA = sourceMatchNumber % 2 === 1;
+                
+                if (isParticipantA) {
                     nextMatch.participantA = match.winner;
                 } else {
                     nextMatch.participantB = match.winner;

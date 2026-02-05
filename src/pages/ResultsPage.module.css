@@ -93,6 +93,11 @@
 .headerActions {
     display: flex;
     gap: 12px;
+    flex-wrap: wrap;
+}
+
+.archiveButton {
+    white-space: nowrap;
 }
 
 /* Leaderboard Card */

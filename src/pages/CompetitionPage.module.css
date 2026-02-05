@@ -130,6 +130,108 @@
     transition: width 0.3s ease;
 }
 
+/* Lobby Card */
+.lobbyCard {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    margin-bottom: 24px;
+}
+
+.lobbyContent {
+    text-align: center;
+    padding: 48px 24px;
+}
+
+.lobbyIcon {
+    font-size: 4rem;
+    margin-bottom: 16px;
+}
+
+.lobbyTitle {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin: 0 0 16px 0;
+}
+
+.lobbyText {
+    font-size: 1.1rem;
+    color: #718096;
+    margin: 0 0 24px 0;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.lobbyInfo {
+    margin-bottom: 24px;
+}
+
+.lobbyBadge {
+    display: inline-block;
+    font-size: 0.9rem;
+    padding: 8px 16px;
+    background: #e6fffa;
+    color: #234e52;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.lobbyActions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.startButton {
+    min-width: 220px;
+    font-size: 1.1rem;
+    padding: 14px 32px;
+}
+
+.startHint {
+    font-size: 0.875rem;
+    color: #a0aec0;
+    margin: 0;
+    max-width: 400px;
+}
+
+/* Archived Card */
+.archivedCard {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    margin-bottom: 24px;
+}
+
+.archivedContent {
+    text-align: center;
+    padding: 48px 24px;
+}
+
+.archivedIcon {
+    font-size: 4rem;
+    margin-bottom: 16px;
+}
+
+.archivedTitle {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin: 0 0 16px 0;
+}
+
+.archivedText {
+    font-size: 1.1rem;
+    color: #718096;
+    margin: 0;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
 /* Voting Card */
 .votingCard {
     background: white;
@@ -263,6 +365,28 @@
     appearance: textfield;
 }
 
+/* Input wrapper for pending indicator */
+.inputWrapper {
+    position: relative;
+    display: inline-block;
+}
+
+.scoreInputPending {
+    padding-right: 28px;
+    border-color: #4299e1;
+    background: #ebf8ff;
+}
+
+.pendingIndicator {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.75rem;
+    pointer-events: none;
+    animation: pulse 1s infinite;
+}
+
 /* Guest Notice */
 .guestNotice {
     margin-top: 16px;
@@ -357,6 +481,16 @@
     .joinActions {
         flex-direction: column;
     }
+    
+    .lobbyTitle,
+    .archivedTitle {
+        font-size: 1.4rem;
+    }
+    
+    .lobbyText,
+    .archivedText {
+        font-size: 1rem;
+    }
 }
 
 @media (max-width: 480px) {
@@ -374,6 +508,11 @@
         width: 60px;
         padding: 6px;
         font-size: 0.875rem;
+    }
+    
+    .lobbyIcon,
+    .archivedIcon {
+        font-size: 3rem;
     }
 }
 

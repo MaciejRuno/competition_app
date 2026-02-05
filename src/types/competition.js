@@ -32,12 +32,16 @@ export interface Vote {
   createdAt: Date;
 }
 
+// Competition status
+export type CompetitionStatus = 'lobby' | 'active' | 'archived';
+
 // Competition - A scoring event with multiple stages and participants
 export interface Competition {
   id: string;          // Unique identifier (URL-safe)
   name: string;
   createdBy: string;   // Creator's participant ID
   createdAt: Date;
+  status: CompetitionStatus;  // 'lobby' | 'active' | 'archived'
   stages: Stage[];
   participants: Participant[];
   votes: Vote[];

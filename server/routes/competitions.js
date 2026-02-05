@@ -45,7 +45,8 @@ router.get('/:id', (req, res) => {
         const competition = {
             ...competitionRaw,
             createdBy: competitionRaw.created_by,
-            guestWeight: competitionRaw.guest_weight
+            guestWeight: competitionRaw.guest_weight,
+            status: competitionRaw.status || 'active'
         };
         
         // Get users with isGuest and isParticipant flags
@@ -133,11 +134,11 @@ router.post('/', (req, res) => {
         
         const competitionId = uuidv4();
         
-        // Insert competition
+        // Insert competition (default status: 'lobby')
         db.prepare(`
-            INSERT INTO competitions (id, name, description, created_by, guest_weight)
-            VALUES (?, ?, ?, ?, ?)
-        `).run(competitionId, name.trim(), description?.trim() || null, createdBy || null, finalGuestWeight);
+            INSERT INTO competitions (id, name, description, created_by, guest_weight, status)
+            VALUES (?, ?, ?, ?, ?, ?)
+        `).run(competitionId, name.trim(), description?.trim() || null, createdBy || null, finalGuestWeight, 'lobby');
         
         // Insert stages
         const insertStage = db.prepare(`
@@ -206,6 +207,15 @@ router.post('/:id/join', (req, res) => {
         
         if (!competition) {
             return res.status(404).json({ error: 'Competition not found' });
+        }
+        
+        // Check if new participants can join (only in lobby mode)
+        // Guests can always join
+        const status = competition.status || 'active';
+        if (!isGuest && status !== 'lobby') {
+            return res.status(403).json({ 
+                error: 'Competition has already started. New participants cannot join.' 
+            });
         }
         
         // For non-guests, check if nickname is already taken
@@ -277,6 +287,92 @@ router.delete('/:id', (req, res) => {
     } catch (error) {
         console.error('Error deleting competition:', error);
         res.status(500).json({ error: 'Failed to delete competition' });
+    }
+});
+
+/**
+ * POST /api/competitions/:id/start
+ * Start a competition (move from lobby to active)
+ * Only the creator can start
+ */
+router.post('/:id/start', (req, res) => {
+    try {
+        const db = req.db;
+        const { id } = req.params;
+        const { userId } = req.body;
+        
+        // Check if competition exists
+        const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+        
+        if (!competition) {
+            return res.status(404).json({ error: 'Competition not found' });
+        }
+        
+        // Only creator can start
+        if (competition.created_by !== userId) {
+            return res.status(403).json({ error: 'Only the creator can start the competition' });
+        }
+        
+        // Check current status
+        const currentStatus = competition.status || 'lobby';
+        if (currentStatus !== 'lobby') {
+            return res.status(400).json({ 
+                error: `Competition cannot be started (current status: ${currentStatus})` 
+            });
+        }
+        
+        // Update status to active
+        db.prepare(`
+            UPDATE competitions SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE id = ?
+        `).run(id);
+        
+        res.json({ 
+            success: true, 
+            message: 'Competition started successfully',
+            status: 'active'
+        });
+    } catch (error) {
+        console.error('Error starting competition:', error);
+        res.status(500).json({ error: 'Failed to start competition' });
+    }
+});
+
+/**
+ * POST /api/competitions/:id/archive
+ * Archive a competition (move from active to archived)
+ * Only the creator can archive
+ */
+router.post('/:id/archive', (req, res) => {
+    try {
+        const db = req.db;
+        const { id } = req.params;
+        const { userId } = req.body;
+        
+        // Check if competition exists
+        const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(id);
+        
+        if (!competition) {
+            return res.status(404).json({ error: 'Competition not found' });
+        }
+        
+        // Only creator can archive
+        if (competition.created_by !== userId) {
+            return res.status(403).json({ error: 'Only the creator can archive the competition' });
+        }
+        
+        // Update status to archived
+        db.prepare(`
+            UPDATE competitions SET status = 'archived', updated_at = CURRENT_TIMESTAMP WHERE id = ?
+        `).run(id);
+        
+        res.json({ 
+            success: true, 
+            message: 'Competition archived successfully',
+            status: 'archived'
+        });
+    } catch (error) {
+        console.error('Error archiving competition:', error);
+        res.status(500).json({ error: 'Failed to archive competition' });
     }
 });
 

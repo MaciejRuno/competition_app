@@ -38,6 +38,7 @@ function createTables(db) {
             description TEXT,
             created_by TEXT,
             guest_weight REAL DEFAULT 0.5,
+            status TEXT DEFAULT 'lobby',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
@@ -136,6 +137,20 @@ function createTables(db) {
         db.exec(`ALTER TABLE stages ADD COLUMN matchmaking_config TEXT`);
     } catch {
         // Column already exists, ignore error
+    }
+    
+    // Migration: Add status column to competitions table
+    try {
+        db.exec(`ALTER TABLE competitions ADD COLUMN status TEXT DEFAULT 'lobby'`);
+    } catch {
+        // Column already exists, ignore error
+    }
+    
+    // Migration: Set existing competitions to 'active' status (they were created before lobby mode)
+    try {
+        db.exec(`UPDATE competitions SET status = 'active' WHERE status IS NULL OR status = ''`);
+    } catch {
+        // Ignore error
     }
     
     // Matches table for matchmaking stages

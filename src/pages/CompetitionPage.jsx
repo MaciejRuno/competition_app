@@ -7,6 +7,7 @@ import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import CompetitionService from '@/services/competitionService';
 import VoteService from '@/services/voteService';
+import { voteQueue } from '@/services/voteQueueService';
 import { getVotingProgress } from '@/services/scoringService';
 import { getStageTypeIcon, getStageTypeLabel } from '@/types/stage';
 import RankingInput from '@/components/stages/RankingInput';
@@ -16,8 +17,7 @@ import {
     generateBracket, 
     recordMatchResult, 
     getTournamentProgress,
-    isTournamentComplete,
-    advanceWinner
+    isTournamentComplete
 } from '@/services/matchmakingService';
 
 import styles from './CompetitionPage.module.css';
@@ -42,6 +42,9 @@ const CompetitionPage = () => {
     // Votes state
     const [votes, setVotes] = useState({}); // { [stageId_participantId]: score }
     const [progress, setProgress] = useState({ votesCast: 0, totalPossibleVotes: 0, percentage: 0 });
+    
+    // Vote queue status for UI feedback
+    const [, setVoteQueueStatus] = useState({ pendingCount: 0, pendingFields: [] });
 
     // Matchmaking state
     const [matches, setMatches] = useState({}); // { [stageId]: match[] }
@@ -63,7 +66,8 @@ const CompetitionPage = () => {
                     ...data,
                     participants: data.users || [],
                     votes: data.votes || [],
-                    matches: data.matches || []
+                    matches: data.matches || [],
+                    status: data.status || 'active'
                 };
                 
                 setCompetition(transformedData);
@@ -110,13 +114,20 @@ const CompetitionPage = () => {
         
         loadCompetition();
         
-        // Cleanup debounce timeout on unmount
-        return () => {
-            if (saveTimeoutRef.current) {
-                clearTimeout(saveTimeoutRef.current);
-            }
-        };
     }, [id]);
+
+    // Subscribe to vote queue status changes
+    useEffect(() => {
+        const unsubscribe = voteQueue.subscribe((status) => {
+            setVoteQueueStatus(status);
+        });
+        return unsubscribe;
+    }, []);
+
+    // Check if current user is the creator - defined early for use in effects
+    const isCreatorCheck = useCallback(() => {
+        return competition?.createdBy === currentParticipantId;
+    }, [competition, currentParticipantId]);
 
     // Calculate progress when votes or participants change
     useEffect(() => {
@@ -126,15 +137,17 @@ const CompetitionPage = () => {
                 return { stageId, targetId, voterId: currentParticipantId, score };
             });
             
+            const isCreator = isCreatorCheck();
             const prog = getVotingProgress(
                 voteArray,
                 currentParticipantId,
                 competition.stages,
-                competition.participants
+                competition.participants,
+                isCreator // Pass creator boolean
             );
             setProgress(prog);
         }
-    }, [votes, competition, currentParticipantId]);
+    }, [votes, competition, currentParticipantId, isCreatorCheck]);
 
     // Handle joining as participant or guest
     const handleJoin = async (asGuest = false) => {
@@ -193,10 +206,7 @@ const CompetitionPage = () => {
         setJoinError('');
     };
 
-    // Debounced save ref
-    const saveTimeoutRef = useRef(null);
-    // Track votes with pending (unsaved) changes to prevent polling from overwriting them
-    const pendingVotesRef = useRef(new Set());
+
 
     // Poll for updates every 3 seconds
     useEffect(() => {
@@ -226,12 +236,15 @@ const CompetitionPage = () => {
                     setVotes(prev => {
                         // Merge server votes with local state, preserving pending (unsaved) votes
                         const merged = { ...existingVotes };
-                        // Keep any pending votes that haven't been saved yet
-                        pendingVotesRef.current.forEach(key => {
-                            if (key in prev) {
+                        
+                        // Keep any votes that are currently in the vote queue (pending)
+                        Object.keys(prev).forEach(key => {
+                            const [stageId, targetId] = key.split('_');
+                            if (voteQueue.isPending(stageId, targetId)) {
                                 merged[key] = prev[key];
                             }
                         });
+                        
                         // Only update if different to avoid unnecessary re-renders
                         const prevStr = JSON.stringify(prev);
                         const newStr = JSON.stringify(merged);
@@ -246,7 +259,12 @@ const CompetitionPage = () => {
         return () => clearInterval(interval);
     }, [id]);
 
-    // Handle vote submission with debounce
+    // Check if a specific vote field is pending (being saved)
+    const isVotePending = (stageId, targetId) => {
+        return voteQueue.isPending(stageId, targetId);
+    };
+
+    // Handle vote submission using the queue
     const handleVoteChange = useCallback((stageId, targetId, value) => {
         const numValue = parseInt(value, 10);
         
@@ -266,78 +284,42 @@ const CompetitionPage = () => {
         
         const voteKey = `${stageId}_${targetId}`;
         
-        // Mark this vote as pending (has unsaved changes)
-        pendingVotesRef.current.add(voteKey);
-        
         setVotes(prev => ({
             ...prev,
             [voteKey]: numValue
         }));
         
-        // Debounce save to API
-        if (saveTimeoutRef.current) {
-            clearTimeout(saveTimeoutRef.current);
-        }
-        
-        saveTimeoutRef.current = setTimeout(async () => {
-            try {
-                await VoteService.submitVote({
-                    stageId,
-                    voterId: currentParticipantId,
-                    targetId,
-                    score: numValue
-                });
-                // Remove from pending after successful save
-                pendingVotesRef.current.delete(voteKey);
-            } catch (error) {
-                console.error('Failed to submit vote:', error);
-                // Keep in pending on error so polling doesn't overwrite the user's intended value
-            }
-        }, 500); // 500ms debounce
+        // Add to vote queue instead of debounced direct API call
+        voteQueue.add({
+            stageId,
+            voterId: currentParticipantId,
+            targetId,
+            score: numValue
+        });
     }, [currentParticipantId, competition]);
 
     // Handle ranking stage submission
     // For ranking stages, we store the placement as the score (1st = 100, 2nd = 90, etc.)
     const handleRankingChange = useCallback((stageId, orderedParticipantIds) => {
-        // Mark all ranking votes as pending
+        // Store placement position (1-based) as the vote value for all participants
         orderedParticipantIds.forEach((targetId, index) => {
             const voteKey = `${stageId}_${targetId}`;
-            pendingVotesRef.current.add(voteKey);
             
-            // Store placement position (1-based) as the vote value
-            // Actual score will be calculated by the scoring service
-            setVotes(prev => ({
-                ...prev,
+            setVotes(prevVotes => ({
+                ...prevVotes,
                 [voteKey]: index + 1
             }));
         });
         
-        // Debounce save to API
-        if (saveTimeoutRef.current) {
-            clearTimeout(saveTimeoutRef.current);
-        }
-        
-        saveTimeoutRef.current = setTimeout(async () => {
-            try {
-                // Submit all placement votes
-                for (let i = 0; i < orderedParticipantIds.length; i++) {
-                    const targetId = orderedParticipantIds[i];
-                    const placement = i + 1;
-                    
-                    await VoteService.submitVote({
-                        stageId,
-                        voterId: currentParticipantId,
-                        targetId,
-                        score: placement
-                    });
-                    
-                    const voteKey = `${stageId}_${targetId}`;
-                    pendingVotesRef.current.delete(voteKey);
-                }
-            } catch (error) {
-                console.error('Failed to submit ranking:', error);
-            }
-        }, 500);
+        // Add all ranking votes to queue
+        orderedParticipantIds.forEach((targetId, index) => {
+            voteQueue.add({
+                stageId,
+                voterId: currentParticipantId,
+                targetId,
+                score: index + 1
+            });
+        });
     }, [currentParticipantId]);
 
     // Get ranking order from votes for a stage
@@ -593,10 +575,40 @@ const CompetitionPage = () => {
         return participant?.isGuest || participant?.isParticipant === false || false;
     };
 
-    // Check if current user is the creator
-    const isCreator = () => {
-        return competition?.createdBy === currentParticipantId;
+    // Check if competition is in lobby mode
+    const isLobbyMode = () => {
+        return competition?.status === 'lobby';
     };
+
+    // Check if competition is archived
+    const isArchived = () => {
+        return competition?.status === 'archived';
+    };
+
+    // Handle start competition (creator only)
+    const handleStartCompetition = async () => {
+        if (!isCreator()) return;
+        
+        try {
+            await CompetitionService.startCompetition(id, currentParticipantId);
+            
+            // Refresh competition data
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition({
+                ...data,
+                participants: data.users || [],
+                votes: data.votes || [],
+                matches: data.matches || [],
+                status: 'active'
+            });
+        } catch (error) {
+            console.error('Failed to start competition:', error);
+            alert('Failed to start competition. Please try again.');
+        }
+    };
+
+    // Check if current user is the creator (wrapper for use in JSX)
+    const isCreator = () => isCreatorCheck();
 
     // Get stages that the current user can vote on
     const getVotableStages = () => {
@@ -690,7 +702,54 @@ const CompetitionPage = () => {
                 </div>
             </div>
 
-            {/* Voting Grid */}
+            {/* Lobby Mode */}
+            {isLobbyMode() && (
+                <Card className={styles.lobbyCard}>
+                    <div className={styles.lobbyContent}>
+                        <div className={styles.lobbyIcon}>🎮</div>
+                        <h2 className={styles.lobbyTitle}>Waiting to Start</h2>
+                        <p className={styles.lobbyText}>
+                            This competition is in lobby mode. The creator will start the competition soon.
+                        </p>
+                        <div className={styles.lobbyInfo}>
+                            <span className={styles.lobbyBadge}>
+                                {competition.participants.length} participant{competition.participants.length !== 1 ? 's' : ''} joined
+                            </span>
+                        </div>
+                        {isCreator() && (
+                            <div className={styles.lobbyActions}>
+                                <Button
+                                    variant="primary"
+                                    size="large"
+                                    onClick={handleStartCompetition}
+                                    className={styles.startButton}
+                                >
+                                    ▶ Start Competition
+                                </Button>
+                                <p className={styles.startHint}>
+                                    Once started, no new participants can join (guests can still join).
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </Card>
+            )}
+
+            {/* Archived Mode Notice */}
+            {isArchived() && (
+                <Card className={styles.archivedCard}>
+                    <div className={styles.archivedContent}>
+                        <div className={styles.archivedIcon}>📦</div>
+                        <h2 className={styles.archivedTitle}>Competition Archived</h2>
+                        <p className={styles.archivedText}>
+                            This competition has been archived and is now read-only.
+                        </p>
+                    </div>
+                </Card>
+            )}
+
+            {/* Voting Grid - only shown when active and not archived */}
+            {!isLobbyMode() && !isArchived() && (
             <Card className={styles.votingCard}>
                 {competition.participants.length <= 1 ? (
                     <div className={styles.waitingMessage}>
@@ -749,20 +808,30 @@ const CompetitionPage = () => {
                                                 const isTargetSelf = participant.id === currentParticipantId;
                                                 const showNotApplicable = isCreator() && isTargetSelf && isNormalStage && hasCreatorOnlyStages;
                                                 
+                                                const voteKey = `${stage.id}_${participant.id}`;
+                                                const isPending = isVotePending(stage.id, participant.id);
+                                                
                                                 return (
                                                     <div key={stage.id} className={styles.scoreCell}>
                                                         {showNotApplicable ? (
                                                             <span className={styles.notApplicable}>—</span>
                                                         ) : (
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                max="100"
-                                                                value={votes[`${stage.id}_${participant.id}`] ?? ''}
-                                                                onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
-                                                                placeholder="0-100"
-                                                                className={styles.scoreInput}
-                                                            />
+                                                            <div className={styles.inputWrapper}>
+                                                                <input
+                                                                    type="number"
+                                                                    min="0"
+                                                                    max="100"
+                                                                    value={votes[voteKey] ?? ''}
+                                                                    onChange={(e) => handleVoteChange(stage.id, participant.id, e.target.value)}
+                                                                    placeholder="0-100"
+                                                                    className={`${styles.scoreInput} ${isPending ? styles.scoreInputPending : ''}`}
+                                                                />
+                                                                {isPending && (
+                                                                    <span className={styles.pendingIndicator} title="Saving...">
+                                                                        ⏳
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 );
@@ -953,6 +1022,7 @@ const CompetitionPage = () => {
                     </>
                 )}
             </Card>
+            )}  {/* End of voting grid conditional */}
 
             {/* Guest weight notice */}
             {isCurrentUserGuest() && (

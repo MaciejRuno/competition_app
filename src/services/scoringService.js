@@ -261,7 +261,7 @@ export function getParticipantVoteCount(votes, participantId) {
  * @returns {Object[]} Array of ranked participant results
  */
 export function getLeaderboard(competition) {
-    const { participants, stages } = competition;
+    const { participants } = competition;
     
     if (!participants || participants.length === 0) {
         return [];
@@ -363,19 +363,29 @@ export function hasReceivedVotes(votes, participantId) {
 
 /**
  * Get voting progress for a participant (how many stages they've voted in)
+ * Only counts stages that the user can actually vote on (not creator-only stages)
  * @param {Object[]} votes - Array of all votes
  * @param {string} voterId - Voter ID
  * @param {Object[]} stages - Array of stages
  * @param {Object[]} participants - Array of participants (to exclude self)
+ * @param {boolean} isCreator - Whether the voter is the creator
  * @returns {Object} Progress statistics
  */
-export function getVotingProgress(votes, voterId, stages, participants) {
+export function getVotingProgress(votes, voterId, stages, participants, isCreator = false) {
+    // Filter to only votable stages (creator can vote on all, others only on allowParticipantScoring !== false)
+    const votableStages = stages.filter(s => isCreator || s.allowParticipantScoring !== false);
+    
     const votableParticipants = participants.filter(
         p => p.id !== voterId && !p.isGuest && p.isParticipant !== false
     );
-    const totalPossibleVotes = stages.length * votableParticipants.length;
     
-    const votesCast = votes.filter(v => v.voterId === voterId).length;
+    const totalPossibleVotes = votableStages.length * votableParticipants.length;
+    
+    // Only count votes for votable stages
+    const votesCast = votes.filter(v => {
+        // Check if this vote is for a votable stage
+        return votableStages.some(s => s.id === v.stageId);
+    }).length;
     
     return {
         votesCast,

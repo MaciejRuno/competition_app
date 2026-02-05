@@ -32,9 +32,18 @@ const isParticipantGuest = (id, participants) => {
 };
 
 /**
+ * Check if a match has both participants determined (not TBD)
+ * @param {Object} match - Match object
+ * @returns {boolean} Whether both participants are determined
+ */
+const hasBothParticipants = (match) => {
+    return !!match.participantA && !!match.participantB;
+};
+
+/**
  * MatchCard component - displays a single match
  */
-const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }) => {
+const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick, isLocked = false }) => {
     const participantAName = getParticipantName(match.participantA, participants);
     const participantBName = getParticipantName(match.participantB, participants);
     const isAGuest = isParticipantGuest(match.participantA, participants);
@@ -45,28 +54,46 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
     const isInProgress = match.status === 'in_progress';
     const isEditable = isPending || isInProgress;
     const isBye = match.isBye;
+    const hasParticipants = hasBothParticipants(match);
     
     // Determine winner for styling
     const winnerA = isCompleted && match.winner === match.participantA;
     const winnerB = isCompleted && match.winner === match.participantB;
     const isTie = isCompleted && match.winner === 'tie';
 
+    // Match is clickable only if:
+    // - User can edit
+    // - Match is editable (pending or in_progress)
+    // - Not a bye
+    // - Has both participants determined (not TBD)
+    // - Round is not locked (previous round complete)
+    const isClickable = canEdit && isEditable && !isBye && hasParticipants && !isLocked;
+
     // Handle clicking on a participant (for quick win recording)
     const handleParticipantClick = (e, participant) => {
         e.stopPropagation();
-        if (canEdit && isEditable && !isBye && onParticipantClick) {
+        if (isClickable && onParticipantClick) {
             onParticipantClick(match, participant);
         }
     };
     
+    // Get tooltip text based on match state
+    const getTooltipText = () => {
+        if (isBye) return 'Bye - automatic advancement';
+        if (isLocked) return 'Locked - previous round not complete';
+        if (!hasParticipants) return 'Waiting for participants';
+        if (canEdit && isEditable) return 'Click match or player to record result';
+        return '';
+    };
+
     return (
         <Tooltip 
-            title={isBye ? 'Bye - automatic advancement' : (canEdit && isEditable ? 'Click match or player to record result' : '')}
+            title={getTooltipText()}
             arrow
-            disableHoverListener={!canEdit || !isEditable || isBye}
+            disableHoverListener={!getTooltipText()}
         >
             <Box
-                onClick={() => canEdit && isEditable && !isBye && onClick?.(match)}
+                onClick={() => isClickable && onClick?.(match)}
                 sx={{
                     minWidth: 160,
                     bgcolor: 'background.paper',
@@ -124,7 +151,7 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                         variant="body2" 
                         fontWeight={winnerA ? 600 : 400}
                         sx={{ 
-                            opacity: isBye && !match.participantA ? 0.5 : 1,
+                            opacity: (!match.participantA || (isBye && !match.participantA)) ? 0.5 : 1,
                             fontStyle: isAGuest ? 'italic' : 'normal'
                         }}
                     >
@@ -134,7 +161,7 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                                 (Guest)
                             </Typography>
                         )}
-                        {canEdit && isEditable && !isBye && (
+                        {isClickable && (
                             <Typography component="span" variant="caption" color="primary" sx={{ ml: 0.5 }}>
                                 (+)
                             </Typography>
@@ -167,7 +194,7 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                         variant="body2" 
                         fontWeight={winnerB ? 600 : 400}
                         sx={{ 
-                            opacity: isBye && !match.participantB ? 0.5 : 1,
+                            opacity: (!match.participantB || (isBye && !match.participantB)) ? 0.5 : 1,
                             fontStyle: isBGuest ? 'italic' : 'normal'
                         }}
                     >
@@ -177,7 +204,7 @@ const MatchCard = ({ match, participants, onClick, canEdit, onParticipantClick }
                                 (Guest)
                             </Typography>
                         )}
-                        {canEdit && isEditable && !isBye && (
+                        {isClickable && (
                             <Typography component="span" variant="caption" color="primary" sx={{ ml: 0.5 }}>
                                 (+)
                             </Typography>
@@ -199,7 +226,24 @@ MatchCard.propTypes = {
     participants: PropTypes.array.isRequired,
     onClick: PropTypes.func,
     canEdit: PropTypes.bool,
-    onParticipantClick: PropTypes.func
+    onParticipantClick: PropTypes.func,
+    isLocked: PropTypes.bool
+};
+
+/**
+ * Check if a round is locked (previous round not complete)
+ * @param {number} round - Current round number
+ * @param {Array} allMatches - All matches in the bracket
+ * @returns {boolean} Whether the round is locked
+ */
+const isRoundLocked = (round, allMatches) => {
+    if (round <= 1) return false; // First round is never locked
+    
+    const prevRoundMatches = allMatches.filter(m => m.round === round - 1);
+    if (prevRoundMatches.length === 0) return false;
+    
+    // Round is locked if any match in previous round is not completed and not a bye
+    return prevRoundMatches.some(m => m.status !== 'completed' && !m.isBye);
 };
 
 /**
@@ -266,6 +310,7 @@ const SingleEliminationBracket = ({ matches, participants, onMatchClick, canEdit
                                     onClick={onMatchClick}
                                     canEdit={canEdit}
                                     onParticipantClick={onParticipantClick}
+                                    isLocked={isRoundLocked(round, matches)}
                                 />
                             ))}
                         </Box>
@@ -402,6 +447,7 @@ const RoundRobinBracket = ({ matches, participants, onMatchClick, canEdit, onPar
                                     onClick={onMatchClick}
                                     canEdit={canEdit}
                                     onParticipantClick={onParticipantClick}
+                                    isLocked={false}
                                 />
                             ))}
                         </Box>

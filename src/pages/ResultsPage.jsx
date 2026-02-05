@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -15,6 +15,7 @@ import styles from './ResultsPage.module.css';
  */
 const ResultsPage = () => {
     const { id } = useParams();
+    const _navigate = useNavigate();
     
     const [competition, setCompetition] = useState(null);
     const [leaderboard, setLeaderboard] = useState([]);
@@ -22,9 +23,10 @@ const ResultsPage = () => {
     const [error, setError] = useState(null);
     const [expandedParticipant, setExpandedParticipant] = useState(null);
     const [lastUpdated, setLastUpdated] = useState(new Date());
+    const [currentParticipantId, setCurrentParticipantId] = useState(null);
 
     // Load competition and scores
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             // Fetch competition data and scores in parallel
             const [competitionData, scoresData] = await Promise.all([
@@ -37,10 +39,18 @@ const ResultsPage = () => {
                 ...competitionData,
                 participants: competitionData.users || [],
                 stages: competitionData.stages || [],
-                matches: competitionData.matches || []
+                matches: competitionData.matches || [],
+                status: competitionData.status || 'active'
             };
             
             setCompetition(transformedData);
+            
+            // Get current participant ID from session storage
+            const storedId = sessionStorage.getItem(`competition_${id}_participant`)
+                || sessionStorage.getItem(`competition_${id}_user`);
+            if (storedId) {
+                setCurrentParticipantId(storedId);
+            }
             
             // Transform scores data to leaderboard format (exclude guests)
             if (scoresData && scoresData.userScores) {
@@ -112,11 +122,11 @@ const ResultsPage = () => {
             
             setLastUpdated(new Date());
             setLoading(false);
-        } catch (_err) {
+        } catch {
             setError('Competition not found');
             setLoading(false);
         }
-    };
+    }, [id]);
 
     useEffect(() => {
         loadData();
@@ -127,7 +137,7 @@ const ResultsPage = () => {
         return () => {
             clearInterval(interval);
         };
-    }, [id]);
+    }, [id, loadData]);
 
     // Get participant display name
     const getParticipantName = (participant) => {
@@ -136,6 +146,45 @@ const ResultsPage = () => {
             ?.filter(p => p.isGuest)
             ?.findIndex(p => p.id === participant.participantId) + 1;
         return `Guest #${guestNumber || 1}`;
+    };
+
+    // Check if current user is the creator
+    const isCreator = () => {
+        return competition?.createdBy === currentParticipantId;
+    };
+
+    // Check if competition is archived
+    const isArchived = () => {
+        return competition?.status === 'archived';
+    };
+
+    // Handle archive competition
+    const handleArchive = async () => {
+        if (!isCreator()) return;
+        
+        const confirmed = window.confirm(
+            'Are you sure you want to archive this competition?\n\n' +
+            'Once archived, the competition will be read-only and voting will be disabled.'
+        );
+        
+        if (!confirmed) return;
+        
+        try {
+            await CompetitionService.archiveCompetition(id, currentParticipantId);
+            
+            // Refresh competition data
+            const data = await CompetitionService.getCompetitionById(id);
+            setCompetition({
+                ...data,
+                participants: data.users || [],
+                stages: data.stages || [],
+                matches: data.matches || [],
+                status: 'archived'
+            });
+        } catch (error) {
+            console.error('Failed to archive competition:', error);
+            alert('Failed to archive competition. Please try again.');
+        }
     };
 
     // Toggle stage breakdown
@@ -210,11 +259,22 @@ const ResultsPage = () => {
                     </div>
                 </div>
                 <div className={styles.headerActions}>
-                    <Link to={`/c/${id}`}>
-                        <Button variant="outline">
-                            Back to Voting
+                    {!isArchived() && (
+                        <Link to={`/c/${id}`}>
+                            <Button variant="outline">
+                                Back to Voting
+                            </Button>
+                        </Link>
+                    )}
+                    {isCreator() && !isArchived() && (
+                        <Button 
+                            variant="secondary" 
+                            onClick={handleArchive}
+                            className={styles.archiveButton}
+                        >
+                            📦 Archive
                         </Button>
-                    </Link>
+                    )}
                 </div>
             </header>
 

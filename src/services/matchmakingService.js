@@ -237,6 +237,7 @@ export function isTournamentComplete(matches, format = 'single_elimination') {
 /**
  * Advance winner to next match
  * Updates the next match with the winner from current match
+ * If the next match is a bye, auto-completes it and advances further
  * @param {Array} matches - Array of all matches
  * @param {Object} currentMatch - Current match that was just completed
  * @returns {Array} Updated matches array
@@ -246,24 +247,39 @@ export function advanceWinner(matches, currentMatch) {
         return matches;
     }
     
-    return matches.map(match => {
-        if (match.id !== currentMatch.nextMatchId) {
+    const nextMatchId = currentMatch.nextMatchId;
+    const sourceMatchNumber = currentMatch.matchNumber;
+    const isParticipantA = sourceMatchNumber % 2 === 1;
+    
+    // First pass: update the next match with the winner
+    let updatedMatches = matches.map(match => {
+        if (match.id !== nextMatchId) {
             return match;
         }
         
-        // Find if this match should be participantA or B based on source match
-        const sourceMatchNumber = currentMatch.matchNumber;
-        const isParticipantA = sourceMatchNumber % 2 === 1;
-        
-        return {
+        const updatedMatch = {
             ...match,
             participantA: isParticipantA ? currentMatch.winner : match.participantA,
-            participantB: !isParticipantA ? currentMatch.winner : match.participantB,
-            status: (isParticipantA ? currentMatch.winner : match.participantA) && 
-                    (!isParticipantA ? currentMatch.winner : match.participantB) 
-                        ? 'pending' : match.status
+            participantB: !isParticipantA ? currentMatch.winner : match.participantB
         };
+        
+        // If this is a bye match, auto-complete it
+        if (match.isBye && updatedMatch.participantA) {
+            updatedMatch.winner = updatedMatch.participantA;
+            updatedMatch.status = 'completed';
+        }
+        
+        return updatedMatch;
     });
+    
+    // Second pass: if the next match was a bye and is now completed,
+    // recursively advance its winner
+    const nextMatch = updatedMatches.find(m => m.id === nextMatchId);
+    if (nextMatch && nextMatch.isBye && nextMatch.winner && nextMatch.nextMatchId) {
+        updatedMatches = advanceWinner(updatedMatches, nextMatch);
+    }
+    
+    return updatedMatches;
 }
 
 export default {

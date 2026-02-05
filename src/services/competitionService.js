@@ -165,6 +165,46 @@ class CompetitionService {
     }
 
     /**
+     * Start a competition (move from lobby to active)
+     * Only the creator can start
+     * @param {string} competitionId - Competition ID
+     * @param {string} userId - Creator's user ID
+     * @returns {Promise<Object>} Response with success status
+     */
+    static async startCompetition(competitionId, userId) {
+        try {
+            const data = await apiClient.post(
+                `${this.BASE_URL}/${competitionId}/start`,
+                { userId }
+            );
+            return data;
+        } catch (error) {
+            console.error('Error starting competition:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Archive a competition (move from active to archived)
+     * Only the creator can archive
+     * @param {string} competitionId - Competition ID
+     * @param {string} userId - Creator's user ID
+     * @returns {Promise<Object>} Response with success status
+     */
+    static async archiveCompetition(competitionId, userId) {
+        try {
+            const data = await apiClient.post(
+                `${this.BASE_URL}/${competitionId}/archive`,
+                { userId }
+            );
+            return data;
+        } catch (error) {
+            console.error('Error archiving competition:', error);
+            throw error;
+        }
+    }
+
+    /**
      * Handle API call with retry logic
      * @param {Error} error - The error that triggered the retry
      * @param {number} maxRetries - Maximum number of retries
